@@ -72,6 +72,17 @@ const List<({String key, String name})> kPrayers = <({String key, String name})>
   (key: 'Isha', name: 'العشاء'),
 ];
 
+/// الصلوات الخمس المفروضة.
+/// الشروق بيظهر في الجدول بوقته، بس هو مش صلاة، فمينفعش يظهر كـ«الصلاة الجاية».
+const List<({String key, String name})> kObligatoryPrayers =
+    <({String key, String name})>[
+  (key: 'Fajr', name: 'الفجر'),
+  (key: 'Dhuhr', name: 'الظهر'),
+  (key: 'Asr', name: 'العصر'),
+  (key: 'Maghrib', name: 'المغرب'),
+  (key: 'Isha', name: 'العشاء'),
+];
+
 const List<String> kHijriMonths = <String>[
   'محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة',
   'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة',
@@ -211,7 +222,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final PrayerTimes? t = _times;
     if (t == null) return null;
     final double now = minutesNow();
-    for (final ({String key, String name}) p in kPrayers) {
+    for (final ({String key, String name}) p in kObligatoryPrayers) {
       final int at = toMinutes(t.timings[p.key]!);
       if (at > now) {
         return (name: p.name, time: t.timings[p.key]!, minutesLeft: (at - now).round());
