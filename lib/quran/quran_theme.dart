@@ -1,0 +1,167 @@
+import 'package:flutter/material.dart';
+
+import 'quran_store.dart';
+
+/// ألوان شاشات القرآن، متسقة مع باقي التطبيق.
+const Color kQuranBg = Color(0xFF07211A);
+const Color kQuranCard = Color(0xFF0C2B22);
+const Color kQuranGreen = Color(0xFF0E7A5F);
+const Color kQuranGreenDeep = Color(0xFF0A4F3E);
+const Color kQuranGold = Color(0xFFD9B45B);
+const Color kQuranInk = Color(0xFFE8F2EE);
+const Color kQuranMuted = Color(0xFF8FB3A6);
+
+/// نافذة حجم الخط، مشتركة بين شاشة القرآن وشاشة القراءة.
+Future<void> showFontSizeSheet(BuildContext context, QuranStore store) {
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: kQuranCard,
+    showDragHandle: true,
+    builder: (BuildContext context) {
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+          child: AnimatedBuilder(
+            animation: store,
+            builder: (BuildContext context, _) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const Text(
+                    'حجم الخط',
+                    style: TextStyle(color: kQuranInk, fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: kQuranBg,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+                      textDirection: TextDirection.rtl,
+                      style: TextStyle(color: kQuranInk, fontSize: store.fontSize, height: 2.0),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: <Widget>[
+                      IconButton(
+                        onPressed: store.fontSize > QuranStore.minFontSize
+                            ? () => store.decreaseFontSize()
+                            : null,
+                        icon: const Icon(Icons.text_decrease),
+                        color: kQuranGold,
+                        tooltip: 'تصغير الخط',
+                      ),
+                      Expanded(
+                        child: Slider(
+                          value: store.fontSize,
+                          min: QuranStore.minFontSize,
+                          max: QuranStore.maxFontSize,
+                          divisions:
+                              ((QuranStore.maxFontSize - QuranStore.minFontSize) / 2).round(),
+                          activeColor: kQuranGold,
+                          label: '${store.fontSize.round()}',
+                          onChanged: (double value) => store.setFontSize(value),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: store.fontSize < QuranStore.maxFontSize
+                            ? () => store.increaseFontSize()
+                            : null,
+                        icon: const Icon(Icons.text_increase),
+                        color: kQuranGold,
+                        tooltip: 'تكبير الخط',
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// إشارة لمصدر النص ورخصته. مطلوبة في رخصة نص تنزيل.
+Future<void> showQuranAboutDialog(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    builder: (BuildContext context) {
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: kQuranCard,
+          title: const Text('عن نص القرآن', style: TextStyle(color: kQuranInk)),
+          content: const SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  'نص القرآن الكريم في التطبيق هو نص عثماني من مشروع تنزيل (Tanzil Project)، '
+                  'منشور كما هو بدون أي تعديل.',
+                  style: TextStyle(color: kQuranInk, height: 1.7),
+                ),
+                SizedBox(height: 12),
+                Text(
+                  'المصدر: tanzil.net\n'
+                  'الرخصة: Creative Commons Attribution 3.0\n'
+                  'حقوق النشر (C) 2007-2026 Tanzil Project',
+                  style: TextStyle(color: kQuranMuted, height: 1.7),
+                ),
+                SizedBox(height: 12),
+                Text(
+                  'بيانات السور والأجزاء والصفحات من ملف بيانات تنزيل (quran-data.xml) '
+                  'المنشور تحت رخصة CC-BY.',
+                  style: TextStyle(color: kQuranMuted, height: 1.7),
+                ),
+                SizedBox(height: 12),
+                Text(
+                  'البحث بيستخدم نسخة مطبَّعة داخلية فقط؛ النص المعروض والمحفوظ ما بيتغيّرش.',
+                  style: TextStyle(color: kQuranMuted, height: 1.7),
+                ),
+              ],
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('تمام', style: TextStyle(color: kQuranGold)),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// رقم الآية في إطار مزخرف.
+class AyahNumberBadge extends StatelessWidget {
+  const AyahNumberBadge({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+      decoration: BoxDecoration(
+        shape: BoxShape.rectangle,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: kQuranGold.withValues(alpha: 0.6)),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(color: kQuranGold, fontSize: 12, height: 1.4),
+      ),
+    );
+  }
+}

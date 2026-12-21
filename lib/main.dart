@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'quran/quran_home_screen.dart';
+
 // ============================================================
 //  REDA — تطبيق إسلامي
 //  النسخة ١: مواقيت الصلاة
@@ -343,6 +345,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 }),
               ],
+              const SizedBox(height: 18),
+              _QuranEntryCard(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) => const QuranHomeScreen(),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -412,6 +422,52 @@ class _NextCard extends StatelessWidget {
             style: const TextStyle(color: kGold, fontSize: 16, fontWeight: FontWeight.w600),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// مدخل القرآن الكريم من الشاشة الرئيسية.
+class _QuranEntryCard extends StatelessWidget {
+  const _QuranEntryCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0C2B22),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: kGold.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          children: <Widget>[
+            const Icon(Icons.menu_book, color: kGold),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'القرآن الكريم',
+                    style: TextStyle(color: kInk, fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'قراءة بالسور والأجزاء والصفحات · بحث · علامات · بدون إنترنت',
+                    style: TextStyle(color: Color(0xFF8FB3A6), fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_left, color: Color(0xFF8FB3A6), size: 20),
+          ],
+        ),
       ),
     );
   }
