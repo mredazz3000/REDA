@@ -88,11 +88,12 @@ jobs:
 
                 - name: Publish the APK as a release asset
                   if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-                  env:
-                    GH_TOKEN: ${{ github.token }}
-                  run: |
-                    gh release view v1.0 >/dev/null 2>&1 || gh release create v1.0 --title "REDA v1.0" --notes "Latest working REDA build. Tap app-release.apk below to install."
-                    gh release upload v1.0 build/app/outputs/flutter-apk/app-release.apk --clobber
+                  uses: softprops/action-gh-release@v2
+                  with:
+                    tag_name: v1.0
+                    name: REDA v1.0
+                    body: Latest working REDA build. Tap app-release.apk below to install.
+                    files: build/app/outputs/flutter-apk/app-release.apk
           BUILDYAML
 
       - name: Remove this one-time workflow
