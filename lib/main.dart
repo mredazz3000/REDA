@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'account/account_runtime.dart';
+import 'account/account_service.dart';
 import 'account/firebase_account_service.dart';
 import 'app/theme/reda_theme.dart';
 import 'features/prayer/prayer_controller.dart';
@@ -52,7 +53,9 @@ Future<void> _startAccountAndSync() async {
       local: LocalSyncStore(prefs),
     );
     AccountRuntime.install(AccountRuntime(account: account, sync: sync));
-    if (account.current != null) {
+    // المزامنة بتبدأ لما يكون فيه حساب Google. المستخدم المجهول بيشتغل
+    // زي ما هو، وكل حاجة عنده على الجهاز.
+    if (account.current?.kind == AccountKind.google) {
       await sync.syncNow();
     }
   } catch (_) {
