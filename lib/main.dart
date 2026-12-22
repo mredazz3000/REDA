@@ -98,10 +98,17 @@ class _RedaAppState extends State<RedaApp> {
   void initState() {
     super.initState();
     _settings = widget.settings;
-    _prayers.load();
-    if (_settings == null) {
+    final SettingsStore? initialSettings = _settings;
+    if (initialSettings != null) {
+      _prayers.attachSettings(initialSettings);
+      _prayers.load();
+    } else {
       SettingsStore.instance().then((SettingsStore store) {
-        if (mounted) setState(() => _settings = store);
+        if (!mounted) return;
+        _prayers.attachSettings(store);
+        _settings = store;
+        _prayers.load();
+        setState(() {});
       });
     }
   }

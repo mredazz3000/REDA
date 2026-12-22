@@ -225,7 +225,7 @@ class _FastingCard extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             'السحور بينتهي بوقت الفجر، والإفطار هو وقت المغرب، من نفس مواقيت '
-            'الصلاة اللي في التطبيق (القاهرة).',
+            'الصلاة اللي في التطبيق للموقع المختار.',
             style: TextStyle(
               color: RedaColors.muted.withValues(alpha: 0.9),
               fontSize: 11.5,

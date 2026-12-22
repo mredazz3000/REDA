@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reda/features/prayer/prayer_location.dart';
 import 'package:reda/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -90,16 +91,19 @@ void main() {
   group('خدمة المواقيت', () {
     test('بتحوّل رد الخادم لمواقيت', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
-      final PrayerTimes times = await okService().fetch();
+      final PrayerTimes times = await okService().fetch(PrayerLocation.cairo);
       expect(times.timings['Fajr'], '05:14');
       expect(times.timings['Sunrise'], '06:47');
       expect(times.hijri, '١٣ رجب ١٤٤٨ هـ');
-      expect(times.city, 'القاهرة');
+      expect(times.city, PrayerLocation.cairo.displayName);
     });
 
     test('بترمي خطأ واضح لو الخادم رد بخطأ', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
-      await expectLater(failingService().fetch(), throwsA(isA<PrayerException>()));
+      await expectLater(
+        failingService().fetch(PrayerLocation.cairo),
+        throwsA(isA<PrayerException>()),
+      );
     });
 
     test('رسالة الخطأ عربية ومفهومة', () {

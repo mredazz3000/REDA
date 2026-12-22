@@ -45,13 +45,28 @@ class HomeScreen extends StatelessWidget {
                   _HomeHeader(
                     onSettings: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => SettingsScreen(settings: settings),
+                        builder: (_) => SettingsScreen(settings: settings, prayers: prayers),
                       ),
                     ),
                     onAccount: () => _showAccountSheet(context),
                   ),
                   const SizedBox(height: 14),
                   _DateLine(times: times),
+                  const SizedBox(height: 4),
+                  Text(
+                    times?.city ?? prayers.location.displayName,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: RedaColors.muted, fontSize: 12),
+                  ),
+                  if (prayers.fromCache)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 3),
+                      child: Text(
+                        'المواقيت دي مخبأة على الجهاز',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: RedaColors.gold, fontSize: 10.5),
+                      ),
+                    ),
                   const SizedBox(height: 18),
                   _HeroCard(
                     times: times,

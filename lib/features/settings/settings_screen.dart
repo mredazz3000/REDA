@@ -4,6 +4,8 @@ import '../../app/app_info.dart';
 import '../../app/theme/reda_theme.dart';
 import '../../app/widgets/reda_card.dart';
 import '../../app/widgets/reda_page.dart';
+import '../prayer/prayer_controller.dart';
+import 'prayer_location_picker_screen.dart';
 import '../../quran/quran_store.dart';
 import '../../quran/quran_theme.dart' show showFontSizeSheet;
 import 'account_section.dart';
@@ -11,9 +13,14 @@ import 'settings_store.dart';
 
 /// إعدادات التطبيق: كل اللي هنا بيشتغل فعلاً وبيتحفظ على الجهاز.
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.settings});
+  const SettingsScreen({
+    super.key,
+    required this.settings,
+    required this.prayers,
+  });
 
   final SettingsStore settings;
+  final PrayerController prayers;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -21,13 +28,28 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   QuranStore? _quran;
+  String _versionLabel = 'نسخة غير متاحة';
 
   @override
   void initState() {
     super.initState();
+    loadAppVersionLabel().then((String label) {
+      if (mounted) setState(() => _versionLabel = label);
+    });
     QuranStore.instance().then((QuranStore store) {
       if (mounted) setState(() => _quran = store);
     });
+  }
+
+  Future<void> _openCityPicker() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PrayerLocationPickerScreen(
+          settings: widget.settings,
+          prayers: widget.prayers,
+        ),
+      ),
+    );
   }
 
   Future<void> _openFontSheet() async {
@@ -42,29 +64,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _showAbout() async {
+    final String versionLabel = await loadAppVersionLabel();
+    if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
           title: const Text('عن التطبيق', style: TextStyle(color: RedaColors.ink)),
-          content: const SingleChildScrollView(
+          content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('REDA | رضا', style: TextStyle(color: RedaColors.gold, fontSize: 16)),
-                SizedBox(height: 6),
-                Text(kAppVersionLabel, style: TextStyle(color: RedaColors.muted, fontSize: 12)),
-                SizedBox(height: 14),
-                Text(
+                const Text('REDA | رضا', style: TextStyle(color: RedaColors.gold, fontSize: 16)),
+                const SizedBox(height: 6),
+                Text(versionLabel, style: const TextStyle(color: RedaColors.muted, fontSize: 12)),
+                const SizedBox(height: 14),
+                const Text(
                   'تطبيق إسلامي للمسلم المصري: مواقيت الصلاة، القرآن الكريم كامل '
                   'بدون إنترنت، والأذكار.',
                   style: TextStyle(color: RedaColors.ink, height: 1.8, fontSize: 13),
                 ),
-                SizedBox(height: 14),
-                Text(
+                const SizedBox(height: 14),
+                const Text(
                   'المصادر:\n'
-                  '• مواقيت الصلاة: Aladhan API (طريقة رابطة العالم الإسلامي).\n'
+                  '• مواقيت الصلاة: Aladhan API بإحداثيات المدينة وطريقة الحساب المناسبة للبلد. '
+                  'البلدان غير المدرجة تستخدم طريقة رابطة العالم الإسلامي.\n'
                   '• نص القرآن: مشروع تنزيل (tanzil.net) برخصة CC-BY 3.0.\n'
                   '• التقويم الهجري: تقويم أم القرى (HJCoSA).\n'
                   '• الأدعية: الصحيحان (المتن العربي) بمراجع من sunnah.com، وآيات من نص تنزيل.\n'
@@ -147,7 +172,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _TapRow(
                 icon: Icons.info_outline_rounded,
                 title: 'عن التطبيق',
-                subtitle: '$kAppName · $kAppVersionLabel',
+                subtitle: '$kAppName · $_versionLabel',
                 onTap: _showAbout,
               ),
               const SizedBox(height: 10),
@@ -159,7 +184,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 danger: true,
               ),
               const SizedBox(height: 18),
-              const RedaCard(
+              RedaCard(
+                onTap: _openCityPicker,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -173,9 +199,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     SizedBox(height: 8),
                     Text(
-                      'المواقيت دلوقتي محسوبة على القاهرة. اختيار مدينة تانية جاي '
-                      'في المرحلة الجاية.',
-                      style: TextStyle(color: RedaColors.muted, fontSize: 12.5, height: 1.8),
+                      widget.settings.prayerLocation.displayName,
+                      style: const TextStyle(color: RedaColors.muted, fontSize: 12.5, height: 1.8),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'اختار مدينة من القائمة أو فعّل موقعك الحالي. طريقة الحساب بتتحدد حسب البلد.',
+                      style: TextStyle(color: RedaColors.muted, fontSize: 11, height: 1.7),
                     ),
                   ],
                 ),

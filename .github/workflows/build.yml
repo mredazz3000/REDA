@@ -34,7 +34,6 @@ jobs:
         run: flutter pub get
 
       - name: Analyze
-        continue-on-error: true
         run: flutter analyze
 
       - name: Test
@@ -91,11 +90,21 @@ jobs:
           name: reda-apk
           path: build/app/outputs/flutter-apk/app-release.apk
 
+      - name: Read release version
+        id: app-version
+        run: |
+          VERSION=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+[0-9]+$/\1/p' pubspec.yaml)
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not read the app version from pubspec.yaml."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Publish the APK as a release asset
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0
-          name: REDA v1.0
+          tag_name: v${{ steps.app-version.outputs.version }}
+          name: REDA v${{ steps.app-version.outputs.version }}
           body: Latest working REDA build. Tap app-release.apk below to install.
           files: build/app/outputs/flutter-apk/app-release.apk

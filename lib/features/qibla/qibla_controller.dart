@@ -49,20 +49,18 @@ enum QiblaNotice {
 class QiblaController extends ChangeNotifier {
   QiblaController({
     QiblaPlatform? platform,
-    Future<SharedPreferences> Function()? preferences,
-    DateTime Function()? clock,
-  })  : _platform = platform ?? MethodChannelQiblaPlatform(),
-        _preferences = preferences,
-        _clock = clock;
+    this.preferences,
+    this.clock,
+  }) : _platform = platform ?? MethodChannelQiblaPlatform();
 
   final QiblaPlatform _platform;
-  final Future<SharedPreferences> Function()? _preferences;
-  final DateTime Function()? _clock;
+  final Future<SharedPreferences> Function()? preferences;
+  final DateTime Function()? clock;
 
   late final LocationGate _location = LocationGate(
     platform: _platform,
-    preferences: _preferences,
-    clock: _clock,
+    preferences: preferences,
+    clock: clock,
   );
 
   StreamSubscription<CompassReading>? _subscription;
@@ -136,6 +134,20 @@ class QiblaController extends ChangeNotifier {
     _notice = QiblaNotice.none;
     _message = null;
     await start();
+  }
+
+  /// Fetches a fresh location through the same gate used by the Qibla screen.
+  /// It does not start the compass stream or reuse a saved fallback fix.
+  Future<LocationFix> requestCurrentLocation() async {
+    final LocationResult result = await _location.acquire();
+    final LocationFix? fix = result.fix;
+    if (result.outcome == LocationOutcome.ready && fix != null && !result.usingSaved) {
+      return fix;
+    }
+    throw QiblaException(
+      'location_unavailable',
+      result.message ?? 'مقدرناش نحدد موقعك دلوقتي.',
+    );
   }
 
   Future<void> _listenToCompass() async {

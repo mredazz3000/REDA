@@ -193,6 +193,23 @@ void main() {
   group('عقل شاشة القبلة', () {
     setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
+    test('منبه الموقع للصلاة يستخدم مسار Qibla نفسه ويحفظ آخر الإحداثيات', () async {
+      final FakeQiblaPlatform platform = FakeQiblaPlatform(
+        fresh: fixAt(51.5074, -0.1278),
+      );
+      final QiblaController controller = QiblaController(platform: platform);
+      final LocationFix fix = await controller.requestCurrentLocation();
+
+      expect(platform.checkCalls, 1);
+      expect(platform.requestCalls, 1);
+      expect(fix.latitude, closeTo(51.5074, 0.0001));
+      expect(fix.longitude, closeTo(-0.1278, 0.0001));
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      expect(prefs.getDouble('qibla.latitude'), closeTo(51.5074, 0.0001));
+      expect(prefs.getDouble('qibla.longitude'), closeTo(-0.1278, 0.0001));
+      controller.dispose();
+    });
+
     test('الموقع بيتطلب وقت فتح الشاشة، مش قبل كده', () async {
       final FakeQiblaPlatform platform = FakeQiblaPlatform(
         lastKnown: fixAt(30.0444, 31.2357),
