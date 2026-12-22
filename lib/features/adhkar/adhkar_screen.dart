@@ -4,14 +4,19 @@ import '../../app/theme/reda_theme.dart';
 import '../../app/widgets/reda_card.dart';
 import '../../app/widgets/reda_page.dart';
 import '../../quran/quran_models.dart' show arabicNumber;
+import '../../quran/quran_repository.dart';
 import 'adhkar_data.dart';
+import 'adhkar_quran.dart';
 import 'adhkar_store.dart';
 
 /// قسم الأذكار: صباح، مساء، نوم، وبعد الصلاة، بعدّاد بيتحفظ على الجهاز.
 class AdhkarScreen extends StatefulWidget {
-  const AdhkarScreen({super.key, this.store});
+  const AdhkarScreen({super.key, this.store, this.quran});
 
   final AdhkarStore? store;
+
+  /// نص القرآن. الاختبارات بتبعت واحد محمّل، والتطبيق بيحمّله بنفسه.
+  final QuranRepository? quran;
 
   @override
   State<AdhkarScreen> createState() => _AdhkarScreenState();
@@ -19,6 +24,7 @@ class AdhkarScreen extends StatefulWidget {
 
 class _AdhkarScreenState extends State<AdhkarScreen> {
   AdhkarStore? _store;
+  QuranRepository? _quran;
   int _category = 0;
 
   @override
@@ -29,6 +35,21 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
       AdhkarStore.instance().then((AdhkarStore store) {
         if (mounted) setState(() => _store = store);
       });
+    }
+    _quran = widget.quran;
+    if (_quran == null) _loadQuran();
+  }
+
+  /// بيحمّل نص القرآن المدمج عشان يبني منه الأذكار القرآنية.
+  ///
+  /// لو الملف مش اتقرأ لأي سبب، الشاشة بتكمل بالأذكار العادية بدل ما تفضل
+  /// فاضية أو تعرض آيات من غير مصدر.
+  Future<void> _loadQuran() async {
+    try {
+      final QuranRepository repository = await QuranRepository.load();
+      if (mounted) setState(() => _quran = repository);
+    } catch (_) {
+      // النص مش متاح: الأذكار العادية كفاية لحد ما المشكلة تتصلح.
     }
   }
 
@@ -58,7 +79,10 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
           : AnimatedBuilder(
               animation: store,
               builder: (BuildContext context, _) {
-                final AdhkarCategory category = kAdhkar[_category];
+                final List<AdhkarCategory> categories = _quran == null
+                    ? kAdhkar
+                    : adhkarWithQuran(_quran!);
+                final AdhkarCategory category = categories[_category];
                 return Column(
                   children: <Widget>[
                     SizedBox(
@@ -66,7 +90,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(horizontal: 20),
-                        itemCount: kAdhkar.length,
+                        itemCount: categories.length,
                         separatorBuilder: (_, _) => const SizedBox(width: 8),
                         itemBuilder: (BuildContext context, int index) {
                           final bool selected = index == _category;
@@ -87,7 +111,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                               child: Row(
                                 children: <Widget>[
                                   Text(
-                                    kAdhkar[index].title,
+                                    categories[index].title,
                                     style: TextStyle(
                                       color: selected ? RedaColors.gold : RedaColors.muted,
                                       fontSize: 12.5,
@@ -96,7 +120,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    '${arabicNumber(store.doneCount(kAdhkar[index]))}/${arabicNumber(kAdhkar[index].items.length)}',
+                                    '${arabicNumber(store.doneCount(categories[index]))}/${arabicNumber(categories[index].items.length)}',
                                     style: TextStyle(
                                       color: selected
                                           ? RedaColors.ink.withValues(alpha: 0.8)
@@ -114,6 +138,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                     const SizedBox(height: 10),
                     Expanded(
                       child: ListView(
+                        key: const ValueKey<String>('adhkar_list'),
                         padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
                         children: <Widget>[
                           Text(
@@ -125,6 +150,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                             (Dhikr dhikr) => Padding(
                               padding: const EdgeInsets.only(bottom: 10),
                               child: _DhikrCard(
+                                key: ValueKey<String>(dhikr.id),
                                 dhikr: dhikr,
                                 count: store.countOf(dhikr.id),
                                 onTap: () => store.increment(dhikr),
@@ -133,8 +159,9 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'النصوص مكتوبة من حصن المسلم. لو حابب تتأكد من التشكيل '
-                            'الكامل، راجع النسخة المطبوعة.',
+                            'الأذكار من حصن المسلم، والآيات من نص تنزيل العثماني '
+                            'المدمج في التطبيق (tanzil.net). لو حابب تتأكد من '
+                            'التشكيل الكامل، راجع النسخة المطبوعة.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: RedaColors.muted.withValues(alpha: 0.8),
@@ -154,7 +181,12 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
 }
 
 class _DhikrCard extends StatelessWidget {
-  const _DhikrCard({required this.dhikr, required this.count, required this.onTap});
+  const _DhikrCard({
+    super.key,
+    required this.dhikr,
+    required this.count,
+    required this.onTap,
+  });
 
   final Dhikr dhikr;
   final int count;
@@ -172,26 +204,27 @@ class _DhikrCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          if (dhikr.note != null) ...<Widget>[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: RedaColors.gold.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                dhikr.note!,
-                style: const TextStyle(color: RedaColors.gold, fontSize: 10.5),
-              ),
+          if (dhikr.isQuran || dhikr.note != null) ...<Widget>[
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                if (dhikr.isQuran) const _Badge(text: 'قرآن', strong: true),
+                if (dhikr.reference != null) _Badge(text: dhikr.reference!),
+                if (dhikr.note != null) _Badge(text: dhikr.note!),
+              ],
             ),
             const SizedBox(height: 10),
           ],
           Text(
             dhikr.text,
-            style: const TextStyle(
+            // الآيات بتيجي أطول من الأذكار العادية (آية الكرسي مثلًا)، والنص
+            // بيلف على كام سطر عادي من غير أي تحديد لعدد السطور.
+            style: TextStyle(
               color: RedaColors.ink,
-              fontSize: 15.5,
-              height: 2.1,
+              fontSize: dhikr.isQuran ? 16 : 15.5,
+              height: dhikr.isQuran ? 2.25 : 2.1,
             ),
           ),
           const SizedBox(height: 14),
@@ -226,8 +259,12 @@ class _DhikrCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
+              // من غير مسافة حوالين الشرطة، الرقمين بيكوّنوا مقطع واحد بيتقري
+              // «٠/٣». لو في مسافة، الأرقام العربية في سطر عربي بتتقلب والعدّاد
+              // بيبان «٣/٠»، وده بيخلي الواحد يفتكر إنه خلّص.
               Text(
-                '${arabicNumber(count)} / ${arabicNumber(dhikr.target)}',
+                '${arabicNumber(count)}/${arabicNumber(dhikr.target)}',
+                textDirection: TextDirection.ltr,
                 style: const TextStyle(
                   color: RedaColors.muted,
                   fontSize: 11.5,
@@ -237,6 +274,38 @@ class _DhikrCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// شارة صغيرة فوق نص الذكر: «قرآن»، أو المرجع، أو ملاحظة المصدر.
+class _Badge extends StatelessWidget {
+  const _Badge({required this.text, this.strong = false});
+
+  final String text;
+
+  /// الشارة الأساسية (زي «قرآن») بحد ذهبي أوضح.
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: RedaColors.gold.withValues(alpha: strong ? 0.18 : 0.12),
+        borderRadius: BorderRadius.circular(20),
+        border: strong
+            ? Border.all(color: RedaColors.gold.withValues(alpha: 0.45))
+            : null,
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: RedaColors.gold,
+          fontSize: 10.5,
+          fontWeight: strong ? FontWeight.w700 : FontWeight.w400,
+        ),
       ),
     );
   }
