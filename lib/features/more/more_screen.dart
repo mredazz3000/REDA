@@ -9,6 +9,7 @@ import '../../app/widgets/reda_page.dart';
 import '../duas/duas_screen.dart';
 import '../fajr/fajr_screen.dart';
 import '../guide/guide_screen.dart';
+import '../../library/library_home_screen.dart';
 import '../hijri/hijri_calendar_screen.dart';
 import '../prayer/prayer_controller.dart';
 import '../prayer/prayer_times_screen.dart';
@@ -131,18 +132,8 @@ class MoreScreen extends StatelessWidget {
       _ToolSpec(
         icon: Icons.library_books_rounded,
         label: 'المكتبة الإسلامية',
-        state: FeatureState.comingSoon,
-        open: () => const FeatureInfoScreen(
-          title: 'المكتبة الإسلامية',
-          icon: Icons.library_books_rounded,
-          state: FeatureState.comingSoon,
-          summary: 'كتب ومراجع إسلامية أساسية للقراءة بدون إنترنت.',
-          points: <String>[
-            'كتب مختارة بحجم معقول للموبايل.',
-            'بحث جوه الكتاب.',
-            'قراءة بدون إنترنت زي القرآن.',
-          ],
-        ),
+        state: FeatureState.ready,
+        open: () => const LibraryEntry(),
       ),
       _ToolSpec(
         icon: Icons.nights_stay_rounded,

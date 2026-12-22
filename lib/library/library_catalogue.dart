@@ -1,0 +1,31 @@
+/// مكان ملفات المكتبة، ونصوص الرخصة اللي لازم تظهر للمستخدم.
+library;
+
+/// فهرس المكتبة وملفات الكتب.
+///
+/// الملفات مش جوه الـAPK: `al-Bidaya wa al-Nihaya` لوحده ٢٠ جزء، فبينزل على
+/// الجهاز لما المستخدم يطلبه، ومحدش بينزّل حاجة من غير ما يشوف حجمها الأول.
+class LibraryCatalogue {
+  const LibraryCatalogue._();
+
+  /// جذر ملفات المكتبة على GitHub (فرع `library-content`، بيتولّد بـ
+  /// `tool/library_build.py`). ثابت ومحتواه مش بيتغيّر إلا ببناء جديد.
+  static const String baseUrl =
+      'https://raw.githubusercontent.com/mredazz3000/REDA/library-content/content';
+
+  /// أقل وأكبر حجم خط للقراءة.
+  static const double minFontSize = 16;
+  static const double maxFontSize = 32;
+  static const double defaultFontSize = 21;
+
+  /// نص الإقرار اللي بيتعرض في شاشة المكتبة عن المصدر والرخصة.
+  static const String licenceNote =
+      'نصوص الكتب دي متاخدة من مدونة OpenITI النصية بترخيص CC BY-NC-SA 4.0: '
+      'النسبة لمؤلفيها، بدون استخدام تجاري، والمشاركة بنفس الترخيص. '
+      'الاستخدام هنا شخصي وغير تجاري، والتطبيق مش بيبيع الكتب ولا بيحط إعلانات عليها.';
+
+  /// شرط المشاركة بالمثل: أي نص بيتوزّع من المكتبة لازم يفضل بنفس الترخيص.
+  static const String shareAlikeNote =
+      'الترخيص بيسمح بإعادة التوزيع بشرط النسبة وعدم الاستخدام التجاري '
+      'والمشاركة بالمثل (CC BY-NC-SA 4.0).';
+}

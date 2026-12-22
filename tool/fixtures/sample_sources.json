@@ -1,0 +1,30 @@
+{
+  "_comment": "مصدر تجريبي محلي لاختبار خط الإنتاج. مش كتاب حقيقي، والنص مكتوب لخط الإنتاج نفسه.",
+  "source": {
+    "name": "fixture",
+    "site": "local",
+    "github": "local",
+    "licence": "test-only",
+    "licenceUrl": "local",
+    "attribution": "fixture"
+  },
+  "books": [
+    {
+      "id": "sample",
+      "title": "نص تجريبي",
+      "author": "مؤلف تجريبي",
+      "authorFull": "مؤلف تجريبي",
+      "authorDied": "٠هـ",
+      "editor": "محقق تجريبي",
+      "publisher": "ناشر تجريبي",
+      "edition": "الطبعة التجريبية",
+      "repo": "local/fixture",
+      "path": "",
+      "file": "sample_openiti.txt",
+      "localFile": "tool/fixtures/sample_openiti.txt",
+      "intro": "نص تجريبي لاختبار خط الإنتاج.",
+      "dropHeadingPatterns": ["^EDITOR"],
+      "dropLinePatterns": ["^\\[\\d+\\]", "^\\(¬\\d+\\)"]
+    }
+  ]
+}
