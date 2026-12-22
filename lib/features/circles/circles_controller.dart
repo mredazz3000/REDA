@@ -277,6 +277,63 @@ class CirclesController extends ChangeNotifier {
   /// كود دعوة الحلقة.
   Future<String?> inviteCode(String circleId) => _repository.inviteCode(circleId);
 
+  /// هل المستخدم الحالي صاحب الحلقة المفتوحة؟
+  bool get isOwner => _circle?.isOwner(_uid) ?? false;
+
+  /// خروج من الحلقة المفتوحة.
+  Future<bool> leaveCircle() => _membershipAction(
+        (String circleId) => _repository.leaveCircle(circleId),
+        closeAfterwards: true,
+      );
+
+  /// حذف الحلقة المفتوحة: صاحبها بس.
+  Future<bool> deleteCircle() => _membershipAction(
+        (String circleId) => _repository.deleteCircle(circleId),
+        closeAfterwards: true,
+      );
+
+  /// شيل عضو من الحلقة المفتوحة: صاحبها بس.
+  Future<bool> removeMember(String memberUid) => _membershipAction(
+        (String circleId) => _repository.removeMember(circleId: circleId, memberUid: memberUid),
+        closeAfterwards: false,
+      );
+
+  Future<bool> _membershipAction(
+    Future<void> Function(String circleId) action, {
+    required bool closeAfterwards,
+  }) async {
+    final Circle? current = _circle;
+    if (current == null) {
+      _set(CirclesStatus.error, message: 'الحلقة لسه بتتحمّل، جرّب تاني بعد لحظة.');
+      return false;
+    }
+    if (_busy) {
+      return false;
+    }
+    _busy = true;
+    _errorMessage = '';
+    if (!_disposed) {
+      notifyListeners();
+    }
+    try {
+      await action(current.id);
+      if (closeAfterwards) {
+        // الحلقة بقت مش موجودة أو مش من حقنا نقراها، فمفيش معنى نفضل سامعينها.
+        closeCircle();
+        _status = CirclesStatus.ready;
+      }
+      return true;
+    } catch (error) {
+      _fail(error);
+      return false;
+    } finally {
+      _busy = false;
+      if (!_disposed) {
+        notifyListeners();
+      }
+    }
+  }
+
   /// بيبدأ ختمة جديدة بعد ما الـ٣٠ جزء يخلصوا.
   Future<Circle?> startNewCircle() async {
     final Circle? current = _circle;
