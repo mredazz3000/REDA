@@ -9,7 +9,6 @@ import '../cards/cards_screen.dart';
 import '../duas/duas_screen.dart';
 import '../fasting/fasting_screen.dart';
 import '../fajr/fajr_screen.dart';
-import '../guide/guide_screen.dart';
 import '../../library/library_home_screen.dart';
 import '../hijri/hijri_calendar_screen.dart';
 import '../mosques/mosque_screen.dart';
@@ -119,9 +118,6 @@ class MoreScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
         children: <Widget>[
           RedaCard(
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const GuideScreen()),
-            ),
             borderColor: RedaColors.gold.withValues(alpha: 0.38),
             child: Row(
               children: <Widget>[
@@ -153,7 +149,6 @@ class MoreScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_left_rounded, color: RedaColors.muted),
               ],
             ),
           ),
