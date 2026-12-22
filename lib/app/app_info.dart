@@ -1,9 +1,9 @@
 // اسم التطبيق ونسخته، في مكان واحد.
 import 'package:flutter/services.dart';
 const String kAppName = 'REDA | رضا';
-const String kAppVersion = '1.4.6';
-const String kAppBuild = '14';
-const String kAppVersionLabel = 'نسخة ١.٤.٦ (١٤)';
+const String kAppVersion = '1.4.7';
+const String kAppBuild = '15';
+const String kAppVersionLabel = 'نسخة ١.٤.٧ (١٥)';
 
 const MethodChannel _appInfoChannel = MethodChannel('reda/app-info');
 
