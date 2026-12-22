@@ -9,7 +9,7 @@ import 'circle_models.dart';
 import 'circle_screen.dart';
 import 'circles_controller.dart';
 
-/// حلقات رضا: ختمة جماعية، جزء لكل واحد، ومحجوز على السيرفر.
+/// خاتمة قرآن: ختمة جماعية، جزء لكل واحد، ومحجوز على السيرفر.
 class CirclesScreen extends StatefulWidget {
   const CirclesScreen({super.key, this.controller});
 
@@ -57,7 +57,7 @@ class _CirclesScreenState extends State<CirclesScreen> {
   @override
   Widget build(BuildContext context) {
     return RedaPage(
-      title: 'حلقات رضا',
+      title: 'خاتمة قرآن',
       subtitle: 'ختمة جماعية، جزء لكل واحد',
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -70,7 +70,7 @@ class _CirclesScreenState extends State<CirclesScreen> {
           _MyCirclesCard(controller: _controller, onOpen: _openCircle),
           const SizedBox(height: 18),
           GoldButton(
-            label: 'إنشاء حلقة',
+            label: 'إنشاء ختمة',
             icon: Icons.add_rounded,
             onTap: _controller.busy ? null : _createCircle,
           ),
@@ -81,6 +81,12 @@ class _CirclesScreenState extends State<CirclesScreen> {
               icon: Icons.qr_code_scanner_rounded,
               onTap: _controller.busy ? null : _joinByCode,
             ),
+          ),
+          const SizedBox(height: 22),
+          _OpenCirclesCard(
+            controller: _controller,
+            onJoin: _joinOpenCircle,
+            onOpen: _openCircle,
           ),
           const SizedBox(height: 22),
           const _HowItWorksCard(),
@@ -103,20 +109,17 @@ class _CirclesScreenState extends State<CirclesScreen> {
       _snack('اكتب اسمك الأول في الكارت اللي فوق، عشان الناس تعرف مين بيقرأ.');
       return;
     }
-    final String? name = await _askText(
-      title: 'اسم الحلقة',
-      hint: 'مثال: ختمة رمضان',
-      confirm: 'أنشئ',
-    );
-    if (name == null) {
+    final ({String name, bool isPublic})? answer = await _askNewCircle();
+    if (answer == null) {
       return;
     }
-    final Circle? created = await _controller.createCircle(name);
+    final Circle? created =
+        await _controller.createCircle(answer.name, isPublic: answer.isPublic);
     if (!mounted) {
       return;
     }
     if (created == null) {
-      _snack(_controller.errorMessage.isEmpty ? 'الحلقة ما اتعملتش.' : _controller.errorMessage);
+      _snack(_controller.errorMessage.isEmpty ? 'الختمة ما اتعملتش.' : _controller.errorMessage);
       return;
     }
     await _openCircle(created.id);
@@ -144,6 +147,94 @@ class _CirclesScreenState extends State<CirclesScreen> {
       return;
     }
     await _openCircle(joined.id);
+  }
+
+  Future<void> _joinOpenCircle(CircleSummary summary) async {
+    if (!_controller.hasDisplayName) {
+      _snack('اكتب اسمك الأول في الكارت اللي فوق، عشان الناس تعرف مين بيقرأ.');
+      return;
+    }
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text('تنضم لـ«${summary.name}»؟'),
+        content: const Text(
+          'الختمة دي عامة، فأي حد في التطبيق يقدر يشوفها. لو انضميت، هتبقى عضو فيها '
+          'وتقدر تحجز جزء وتختم معاهم.',
+          style: TextStyle(fontSize: 13, height: 1.8),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('انضم'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    final Circle? joined = await _controller.joinPublic(summary.id);
+    if (!mounted) {
+      return;
+    }
+    if (joined == null) {
+      _snack(_controller.errorMessage.isEmpty ? 'الانضمام ما تمش.' : _controller.errorMessage);
+      return;
+    }
+    await _openCircle(joined.id);
+  }
+
+  /// اسم الختمة ورؤيتها في نفس الشاشة، والكلام عن العامة مكتوب صريح.
+  Future<({String name, bool isPublic})?> _askNewCircle() {
+    final TextEditingController field = TextEditingController();
+    bool isPublic = false;
+    return showDialog<({String name, bool isPublic})>(
+      context: context,
+      builder: (BuildContext context) => StatefulBuilder(
+        builder: (BuildContext context, StateSetter setState) => AlertDialog(
+          title: const Text('اسم الختمة'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              TextField(
+                controller: field,
+                autofocus: true,
+                textAlign: TextAlign.right,
+                decoration: const InputDecoration(hintText: 'مثال: ختمة رمضان'),
+              ),
+              const SizedBox(height: 12),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: isPublic,
+                onChanged: (bool value) => setState(() => isPublic = value),
+                title: const Text('ختمة عامة', style: TextStyle(fontSize: 13.5)),
+                subtitle: const Text(
+                  'أي حد بيستخدم التطبيق هيشوف الختمة دي في «الختمات المفتوحة»، ويقدر يخش '
+                  'يختم معاكم من غير كود. سيبها مقفولة لو عايز الناس يخشوا بالكود بس.',
+                  style: TextStyle(fontSize: 11.5, height: 1.7),
+                ),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('إلغاء'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop((name: field.text, isPublic: isPublic)),
+              child: const Text('أنشئ'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<String?> _askText({
@@ -197,7 +288,7 @@ class _LoadingCard extends StatelessWidget {
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'بيجهّز الحلقات…',
+              'بيجهّز الختمات…',
               style: TextStyle(color: RedaColors.muted, fontSize: 12.5),
             ),
           ),
@@ -231,7 +322,7 @@ class _OfflineCard extends StatelessWidget {
           ),
           SizedBox(height: 8),
           Text(
-            'الحلقات محتاجة نت عشان الأجزاء تتحجز في مكان واحد. باقي التطبيق — القرآن والأذكار '
+            'الختمات محتاجة نت عشان الأجزاء تتحجز في مكان واحد. باقي التطبيق — القرآن والأذكار '
             'ومواقيت الصلاة — شغال عادي من غير نت. اللي بتشوفه هنا آخر نسخة محفوظة.',
             style: TextStyle(color: RedaColors.muted, fontSize: 12, height: 1.8),
           ),
@@ -283,7 +374,7 @@ class _NameCardState extends State<_NameCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const Text(
-            'اسمك في الحلقة',
+            'اسمك في الختمة',
             style: TextStyle(color: RedaColors.ink, fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
@@ -315,6 +406,58 @@ class _NameCardState extends State<_NameCard> {
   }
 }
 
+/// سطر واحد في أي قايمة ختمات: الاسم، عدد الختمات الكاملة، وتقدّم الجولة.
+class _CircleRow extends StatelessWidget {
+  const _CircleRow({
+    required this.summary,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final CircleSummary summary;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    summary.name,
+                    style: const TextStyle(color: RedaColors.ink, fontSize: 13),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    summary.khatmaCount > 0
+                        ? 'اتختمت ${arabicNumber(summary.khatmaCount)} مرة · '
+                            '${arabicNumber(summary.completed)} من ${arabicNumber(kTotalJuz)}'
+                        : '${arabicNumber(summary.completed)} من ${arabicNumber(kTotalJuz)}',
+                    style: TextStyle(
+                      color: summary.khatmaCount > 0 ? RedaColors.success : RedaColors.muted,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            trailing ?? const Icon(Icons.chevron_left_rounded, size: 18, color: RedaColors.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _MyCirclesCard extends StatelessWidget {
   const _MyCirclesCard({required this.controller, required this.onOpen});
 
@@ -329,45 +472,87 @@ class _MyCirclesCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const Text(
-            'حلقاتي',
+            'ختماتي',
             style: TextStyle(color: RedaColors.ink, fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           if (circles.isEmpty)
             const Text(
-              'مفيش حلقات لسه. اعمل حلقة جديدة أو انضم بكود من حد.',
+              'مفيش ختمات لسه. اعمل ختمة جديدة أو انضم بكود من حد.',
               style: TextStyle(color: RedaColors.muted, fontSize: 12.5, height: 1.8),
             )
           else
             for (final CircleSummary circle in circles)
-              InkWell(
-                onTap: () => onOpen(circle.id),
-                borderRadius: BorderRadius.circular(12),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          circle.name,
-                          style: const TextStyle(color: RedaColors.ink, fontSize: 13),
-                        ),
-                      ),
-                      Text(
-                        circle.isComplete
-                            ? 'خلصت'
-                            : '${arabicNumber(circle.completed)} / ${arabicNumber(kTotalJuz)}',
-                        style: TextStyle(
-                          color: circle.isComplete ? RedaColors.success : RedaColors.muted,
-                          fontSize: 11.5,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      const Icon(Icons.chevron_left_rounded, size: 18, color: RedaColors.muted),
-                    ],
-                  ),
+              _CircleRow(summary: circle, onTap: () => onOpen(circle.id)),
+        ],
+      ),
+    );
+  }
+}
+
+/// كل الختمات العامة: أي حد يقدر يلاقي ختمة ويخش يختم معاهم من غير كود.
+class _OpenCirclesCard extends StatelessWidget {
+  const _OpenCirclesCard({
+    required this.controller,
+    required this.onJoin,
+    required this.onOpen,
+  });
+
+  final CirclesController controller;
+  final ValueChanged<CircleSummary> onJoin;
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<CircleSummary> open = controller.openCircles;
+    final Set<String> mine = controller.myCircles.map((CircleSummary c) => c.id).toSet();
+    return RedaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Expanded(
+                child: Text(
+                  'الختمات المفتوحة',
+                  style: TextStyle(color: RedaColors.ink, fontSize: 14, fontWeight: FontWeight.w700),
                 ),
               ),
+              Text(
+                arabicNumber(open.length),
+                style: const TextStyle(color: RedaColors.muted, fontSize: 12),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'ختمات أصحابها خلّوها عامة. تقدر تنضم لأي واحدة وتختم معاهم من غير كود.',
+            style: TextStyle(color: RedaColors.muted, fontSize: 11.5, height: 1.7),
+          ),
+          const SizedBox(height: 10),
+          if (controller.openFailed)
+            const Text(
+              'قايمة الختمات المفتوحة محتاجة نت. جرّب تاني لما الاتصال يرجع.',
+              style: TextStyle(color: RedaColors.muted, fontSize: 12, height: 1.8),
+            )
+          else if (open.isEmpty)
+            const Text(
+              'مفيش ختمات مفتوحة دلوقتي. الختمة اللي صاحبها يخليها عامة هتظهر هنا.',
+              style: TextStyle(color: RedaColors.muted, fontSize: 12.5, height: 1.8),
+            )
+          else
+            for (final CircleSummary circle in open)
+              if (mine.contains(circle.id))
+                _CircleRow(summary: circle, onTap: () => onOpen(circle.id))
+              else
+                _CircleRow(
+                  summary: circle,
+                  onTap: () => onJoin(circle),
+                  trailing: TextButton(
+                    onPressed: controller.busy ? null : () => onJoin(circle),
+                    child: const Text('انضم', style: TextStyle(color: RedaColors.gold, fontSize: 12)),
+                  ),
+                ),
         ],
       ),
     );
@@ -384,16 +569,16 @@ class _HowItWorksCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            'إزاي الحلقة بتشتغل',
+            'إزاي الختمة بتشتغل',
             style: TextStyle(color: RedaColors.ink, fontSize: 14, fontWeight: FontWeight.w700),
           ),
           SizedBox(height: 12),
-          _HowItem(number: '١', text: 'بتعمل حلقة، وبتاخد كود دعوة تبعته لأصحابك.'),
-          _HowItem(number: '٢', text: 'الختمة ٣٠ جزء، وكل جزء بيتحجز لشخص واحد بس.'),
-          _HowItem(number: '٣', text: 'الحجز بيتم على السيرفر، فمستحيل جزء واحد يتحجز مرتين.'),
-          _HowItem(number: '٤', text: 'كل جزء ليه حالة: متاح، قيد القراءة، مكتمل.'),
-          _HowItem(number: '٥', text: 'لما الـ٣٠ جزء يخلصوا، بتنشئ ختمة جديدة والحلقات القديمة بتفضل في حلقاتي.'),
-          _HowItem(number: '٦', text: 'الحلقات بس هي اللي محتاجة نت. باقي التطبيق شغال أوفلاين.'),
+          _HowItem(number: '١', text: 'بتعمل ختمة، وبتاخد كود دعوة تبعته لأصحابك.'),
+          _HowItem(number: '٢', text: 'لو خليتها عامة، أي حد في التطبيق يلاقيها في «الختمات المفتوحة» ويخش من غير كود.'),
+          _HowItem(number: '٣', text: 'الختمة ٣٠ جزء، وكل جزء بيتحجز لشخص واحد بس.'),
+          _HowItem(number: '٤', text: 'الحجز بيتم على السيرفر، فمستحيل جزء واحد يتحجز مرتين.'),
+          _HowItem(number: '٥', text: 'لما الـ٣٠ جزء يخلصوا، الختمة بتتحسب مرة، وجولة جديدة تبدأ من الأول بنفس الناس.'),
+          _HowItem(number: '٦', text: 'الختمات بس هي اللي محتاجة نت. باقي التطبيق شغال أوفلاين.'),
         ],
       ),
     );

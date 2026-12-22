@@ -2,7 +2,6 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/reda_theme.dart';
-import '../../app/widgets/buttons.dart';
 import '../../app/widgets/reda_card.dart';
 import '../../quran/quran_models.dart' show arabicNumber;
 import 'circle_models.dart';
@@ -77,12 +76,9 @@ class _CircleScreenState extends State<CircleScreen> {
                   const SizedBox(height: 12),
                   const _OfflineNote(),
                 ],
-                if (circle.isComplete) ...<Widget>[
+                if (circle.khatmaCount > 0) ...<Widget>[
                   const SizedBox(height: 12),
-                  _CompleteCard(
-                    busy: widget.controller.busy,
-                    onRestart: _startNewCircle,
-                  ),
+                  _KhatmaCard(circle: circle),
                 ],
                 const SizedBox(height: 16),
                 _JuzGrid(
@@ -97,6 +93,13 @@ class _CircleScreenState extends State<CircleScreen> {
                   uid: widget.controller.uid,
                   busy: widget.controller.busy,
                   onRemove: _removeMember,
+                ),
+                const SizedBox(height: 18),
+                _VisibilityCard(
+                  circle: circle,
+                  isOwner: widget.controller.isOwner,
+                  busy: widget.controller.busy,
+                  onChanged: _setVisibility,
                 ),
                 const SizedBox(height: 18),
                 _InviteCard(code: _inviteCode, failed: _codeFailed),
@@ -155,9 +158,9 @@ class _CircleScreenState extends State<CircleScreen> {
       ),
     );
     if (action == 'done') {
-      await _act(slot.number, () => widget.controller.markDone(slot.number), 'تم إنهاء الجزء.');
+      await _act(slot.number, () => widget.controller.markDone(slot), 'تم إنهاء الجزء.');
     } else if (action == 'release') {
-      await _act(slot.number, () => widget.controller.release(slot.number), 'تم فك الحجز.');
+      await _act(slot.number, () => widget.controller.release(slot), 'تم فك الحجز.');
     }
   }
 
@@ -171,25 +174,6 @@ class _CircleScreenState extends State<CircleScreen> {
       return;
     }
     _snack(ok ? success : widget.controller.errorMessage);
-  }
-
-  Future<void> _startNewCircle() async {
-    final Circle? created = await widget.controller.startNewCircle();
-    if (!mounted) {
-      return;
-    }
-    if (created == null) {
-      _snack(widget.controller.errorMessage.isEmpty ? 'الختمة الجديدة ما اتعملتش.' : widget.controller.errorMessage);
-      return;
-    }
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => CircleScreen(
-          controller: widget.controller,
-          circleId: created.id,
-        ),
-      ),
-    );
   }
 
   void _snack(String message) {
@@ -281,6 +265,20 @@ class _CircleScreenState extends State<CircleScreen> {
     Navigator.of(context).pop();
   }
 
+  Future<void> _setVisibility(bool isPublic) async {
+    final bool done = await widget.controller.setVisibility(isPublic);
+    if (!mounted) {
+      return;
+    }
+    if (!done) {
+      _snack(widget.controller.errorMessage.isEmpty ? 'التغيير ما تمش.' : widget.controller.errorMessage);
+      return;
+    }
+    _snack(isPublic
+        ? 'الختمة بقت عامة، وأي حد في التطبيق يقدر يلاقيها.'
+        : 'الختمة بقت خاصة، ومحدش يوصلها غير بالكود.');
+  }
+
   Future<void> _removeMember(CircleMember member) async {
     final Circle? circle = widget.controller.circle;
     if (circle == null) {
@@ -354,6 +352,13 @@ class _ProgressCard extends StatelessWidget {
             'مشاركين: ${arabicNumber(circle.memberCount)}',
             style: const TextStyle(color: RedaColors.muted, fontSize: 11.5),
           ),
+          if (circle.khatmaCount > 0) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              'ختمات مكتملة: ${arabicNumber(circle.khatmaCount)} · الجولة الحالية: ${arabicNumber(circle.round)}',
+              style: const TextStyle(color: RedaColors.success, fontSize: 11.5),
+            ),
+          ],
         ],
       ),
     );
@@ -375,11 +380,10 @@ class _OfflineNote extends StatelessWidget {
   }
 }
 
-class _CompleteCard extends StatelessWidget {
-  const _CompleteCard({required this.busy, required this.onRestart});
+class _KhatmaCard extends StatelessWidget {
+  const _KhatmaCard({required this.circle});
 
-  final bool busy;
-  final VoidCallback onRestart;
+  final Circle circle;
 
   @override
   Widget build(BuildContext context) {
@@ -388,21 +392,87 @@ class _CompleteCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
-            'الختمة كملت',
-            style: TextStyle(color: RedaColors.success, fontSize: 15, fontWeight: FontWeight.w700),
+          Row(
+            children: <Widget>[
+              const Icon(Icons.verified_rounded, size: 18, color: RedaColors.success),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'اتختمت ${arabicNumber(circle.khatmaCount)} مرة',
+                  style: const TextStyle(
+                    color: RedaColors.success,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
+          Text(
+            circle.completed == 0
+                ? 'الختمة اللي فاتت كملت، ودي الختمة رقم ${arabicNumber(circle.round)} بدأت من الأول. '
+                    'العدد ده بيتحسب لما الـ٣٠ جزء يكملوا فعلاً.'
+                : 'كل ما الـ٣٠ جزء يكملوا، العدد بيزيد واحد وختمة جديدة تبدأ من الأول. '
+                    'العدد ده بيتحسب لما الـ٣٠ جزء يكملوا فعلاً.',
+            style: const TextStyle(color: RedaColors.muted, fontSize: 12, height: 1.8),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// الرؤية: صاحب الختمة بيختار عامة أو خاصة، والكلام مكتوب صريح قبل الاختيار.
+class _VisibilityCard extends StatelessWidget {
+  const _VisibilityCard({
+    required this.circle,
+    required this.isOwner,
+    required this.busy,
+    required this.onChanged,
+  });
+
+  final Circle circle;
+  final bool isOwner;
+  final bool busy;
+  final ValueChanged<bool> onChanged;
+
+  static const String publicCopy =
+      'أي حد بيستخدم التطبيق هيشوف الختمة دي في «الختمات المفتوحة»، ويقدر يخش يختم '
+      'معاكم من غير كود.';
+
+  @override
+  Widget build(BuildContext context) {
+    return RedaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
           const Text(
-            'الـ٣٠ جزء خلصوا. تقبّل الله. تقدر تبدأ ختمة جديدة، والحلقة دي هتفضل محفوظة في حلقاتي.',
-            style: TextStyle(color: RedaColors.muted, fontSize: 12, height: 1.8),
+            'مين يقدر يلاقي الختمة',
+            style: TextStyle(color: RedaColors.ink, fontSize: 14, fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 12),
-          GoldButton(
-            label: 'ابدأ ختمة جديدة',
-            icon: Icons.autorenew_rounded,
-            onTap: busy ? null : onRestart,
-          ),
+          const SizedBox(height: 8),
+          if (isOwner)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: circle.isPublic,
+              onChanged: busy ? null : onChanged,
+              title: const Text(
+                'ختمة عامة',
+                style: TextStyle(color: RedaColors.ink, fontSize: 13.5),
+              ),
+              subtitle: const Text(
+                '$publicCopy سيبها مقفولة لو عايز الناس يخشوا بالكود بس.',
+                style: TextStyle(color: RedaColors.muted, fontSize: 11.5, height: 1.7),
+              ),
+            )
+          else
+            Text(
+              circle.isPublic
+                  ? 'الختمة دي عامة، فأي حد في التطبيق يقدر يلاقيها ويختم معاكم. الأعضاء وأسماؤهم مش ظاهرين لحد بره الختمة.'
+                  : 'الختمة دي خاصة، ومحدش يوصلها غير بكود الدعوة.',
+              style: const TextStyle(color: RedaColors.muted, fontSize: 12, height: 1.8),
+            ),
         ],
       ),
     );
@@ -547,7 +617,7 @@ class _InviteCard extends StatelessWidget {
             ),
           const SizedBox(height: 6),
           const Text(
-            'ابعت الكود ده لأصحابك، وهما ينضموا بيه من «حلقات رضا».',
+            'ابعت الكود ده لأصحابك، وهما ينضموا بيه من «خاتمة قرآن».',
             style: TextStyle(color: RedaColors.muted, fontSize: 11.5, height: 1.7),
           ),
         ],

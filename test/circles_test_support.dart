@@ -34,6 +34,15 @@ class FakeCirclesRepository implements CirclesRepository {
   /// أسماء الأعضاء، عشان الشاشة تعرض أسماء حقيقية.
   final Map<String, String> memberNames = <String, String>{};
 
+  /// عدد الختمات الكاملة في كل ختمة.
+  final Map<String, int> khatmas = <String, int>{};
+
+  /// هل الختمة عامة؟
+  final Map<String, bool> visibility = <String, bool>{};
+
+  /// رقم الجولة الحالية في كل ختمة.
+  final Map<String, int> rounds = <String, int>{};
+
   int createCalls = 0;
   int claimAttempts = 0;
   int leaveCalls = 0;
@@ -64,7 +73,11 @@ class FakeCirclesRepository implements CirclesRepository {
   }
 
   @override
-  Future<Circle> createCircle({required String name, required String displayName}) async {
+  Future<Circle> createCircle({
+    required String name,
+    required String displayName,
+    bool isPublic = false,
+  }) async {
     _checkOnline();
     createCalls++;
     final String id = 'circle-$createCalls';
@@ -74,8 +87,17 @@ class FakeCirclesRepository implements CirclesRepository {
     owners[id] = me;
     members[id] = <String>{me};
     memberNames[me] = displayName.trim();
+    visibility[id] = isPublic;
+    khatmas[id] = 0;
+    rounds[id] = 1;
     index.putIfAbsent(me, () => <String>{}).add(id);
-    return Circle(id: id, name: name.trim(), createdBy: me, slots: Circle.emptySlots());
+    return Circle(
+      id: id,
+      name: name.trim(),
+      createdBy: me,
+      slots: Circle.emptySlots(),
+      visibility: isPublic ? CircleVisibility.public : CircleVisibility.private,
+    );
   }
 
   @override
@@ -98,6 +120,45 @@ class FakeCirclesRepository implements CirclesRepository {
   }
 
   @override
+  Future<Circle> joinPublic({required String circleId, required String displayName}) async {
+    _checkOnline();
+    if (visibility[circleId] != true) {
+      throw CirclesException(CirclesError.notPublic);
+    }
+    claims.putIfAbsent(circleId, () => <int, JuzSlot>{});
+    members.putIfAbsent(circleId, () => <String>{owners[circleId] ?? me}).add(me);
+    memberNames[me] = displayName.trim();
+    index.putIfAbsent(me, () => <String>{}).add(circleId);
+    return _circle(circleId);
+  }
+
+  @override
+  Stream<List<CircleSummary>> watchOpenCircles() async* {
+    yield <CircleSummary>[
+      for (final String id in names.keys)
+        if (visibility[id] == true)
+          CircleSummary(
+            id: id,
+            name: names[id] ?? '',
+            completed: (claims[id] ?? <int, JuzSlot>{})
+                .values
+                .where((JuzSlot s) => s.state == JuzState.done)
+                .length,
+            khatmaCount: khatmas[id] ?? 0,
+          ),
+    ];
+  }
+
+  @override
+  Future<void> setVisibility({required String circleId, required bool isPublic}) async {
+    _checkOnline();
+    if (owners[circleId] != me) {
+      throw CirclesException(CirclesError.notOwner);
+    }
+    visibility[circleId] = isPublic;
+  }
+
+  @override
   Future<String?> inviteCode(String circleId) async => codes[circleId];
 
   @override
@@ -117,6 +178,7 @@ class FakeCirclesRepository implements CirclesRepository {
               .values
               .where((JuzSlot s) => s.state == JuzState.done)
               .length,
+          khatmaCount: khatmas[id] ?? 0,
         ),
     ];
   }
@@ -146,45 +208,43 @@ class FakeCirclesRepository implements CirclesRepository {
   }
 
   @override
-  Future<void> releaseJuz({required String circleId, required int number}) async {
+  Future<void> releaseJuz({required String circleId, required JuzSlot slot}) async {
     _checkOnline();
     final Map<int, JuzSlot> map = claims.putIfAbsent(circleId, () => <int, JuzSlot>{});
-    final JuzSlot? slot = map[number];
-    if (slot == null) {
+    final JuzSlot? current = map[slot.number];
+    if (current == null) {
       throw CirclesException(CirclesError.notFound);
     }
-    if (slot.ownerUid != me) {
+    if (current.ownerUid != me) {
       throw CirclesException(CirclesError.notOwner);
     }
-    map.remove(number);
+    map.remove(slot.number);
   }
 
   @override
-  Future<void> markJuzDone({required String circleId, required int number}) async {
+  Future<void> markJuzDone({required String circleId, required JuzSlot slot}) async {
     _checkOnline();
     final Map<int, JuzSlot> map = claims.putIfAbsent(circleId, () => <int, JuzSlot>{});
-    final JuzSlot? slot = map[number];
-    if (slot == null) {
+    final JuzSlot? current = map[slot.number];
+    if (current == null) {
       throw CirclesException(CirclesError.notFound);
     }
-    if (slot.ownerUid != me) {
+    if (current.ownerUid != me) {
       throw CirclesException(CirclesError.notOwner);
     }
-    map[number] = JuzSlot(
-      number: number,
+    map[slot.number] = JuzSlot(
+      number: slot.number,
       state: JuzState.done,
-      ownerUid: slot.ownerUid,
-      ownerName: slot.ownerName,
+      ownerUid: current.ownerUid,
+      ownerName: current.ownerName,
+      round: rounds[circleId] ?? 1,
     );
-  }
-
-  @override
-  Future<Circle> startNewCircle({
-    required String previousCircleId,
-    required String displayName,
-  }) async {
-    _checkOnline();
-    return createCircle(name: names[previousCircleId] ?? '', displayName: displayName);
+    // كل الـ٣٠ خلصوا: الختمة بتتحسب، والجولة الجديدة بتبدأ من الأول.
+    if (map.values.where((JuzSlot s) => s.state == JuzState.done).length >= kTotalJuz) {
+      khatmas[circleId] = (khatmas[circleId] ?? 0) + 1;
+      rounds[circleId] = (rounds[circleId] ?? 1) + 1;
+      map.clear();
+    }
   }
 
   @override
@@ -214,6 +274,9 @@ class FakeCirclesRepository implements CirclesRepository {
     names.remove(circleId);
     codes.remove(circleId);
     owners.remove(circleId);
+    khatmas.remove(circleId);
+    visibility.remove(circleId);
+    rounds.remove(circleId);
   }
 
   @override
@@ -259,9 +322,13 @@ class FakeCirclesRepository implements CirclesRepository {
             isOwner: uid == owner,
           ),
       ],
+      khatmaCount: khatmas[id] ?? 0,
+      round: rounds[id] ?? 1,
+      visibility: visibility[id] == true ? CircleVisibility.public : CircleVisibility.private,
       slots: List<JuzSlot>.generate(
         kTotalJuz,
-        (int index) => map[index + 1] ?? JuzSlot(number: index + 1, state: JuzState.available),
+        (int index) => map[index + 1] ??
+            JuzSlot(number: index + 1, state: JuzState.available, round: rounds[id] ?? 1),
         growable: false,
       ),
     );

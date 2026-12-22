@@ -62,9 +62,9 @@ class _AccountSectionState extends State<AccountSection> {
       if (!mounted) return;
       setState(() {
         _message = switch (outcome) {
-          AccountLinkOutcome.linked => 'تم الدخول، وحلقاتك على الجهاز ده فضلت معاك زي ما هي.',
+          AccountLinkOutcome.linked => 'تم الدخول، وختماتك على الجهاز ده فضلت معاك زي ما هي.',
           AccountLinkOutcome.existingAccount =>
-            'تم الدخول على حسابك الموجود، وحلقاتك اللي عليه رجعتلك.',
+            'تم الدخول على حسابك الموجود، وختماتك اللي عليه رجعتلك.',
           AccountLinkOutcome.signedIn => 'تم الدخول. بياناتك هتتزامن لوحدها.',
         };
       });
@@ -134,7 +134,7 @@ class _AccountSectionState extends State<AccountSection> {
           const SizedBox(height: 8),
           if (user == null || user.isAnonymous) ...<Widget>[
             const Text(
-              'بياناتك دلوقتي على الجهاز ده بس. لو دخلت بحساب Google، حلقاتك '
+              'بياناتك دلوقتي على الجهاز ده بس. لو دخلت بحساب Google، ختماتك '
               'وعلاماتك وعدّادك هتفضل معاك لو غيّرت الموبايل.',
               style: TextStyle(color: RedaColors.muted, fontSize: 12.5, height: 1.8),
             ),

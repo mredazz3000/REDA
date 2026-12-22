@@ -1,15 +1,29 @@
 rules_version = '2';
 
-// قواعد أمان Firestore لحلقات رضا.
+// قواعد أمان Firestore لخاتمة قرآن.
 //
-// الفكرة: الحلقة مقفولة على اللي انضم ليها، والجزء بيتحجز مرة واحدة بس،
+// الفكرة: الختمة مقفولة على اللي انضم ليها، والجزء بيتحجز مرة واحدة بس،
 // وصاحبه هو الوحيد اللي يقدر يغيّر حالته أو يسيبه.
 //
 // والخروج والحذف بيتمّوا بنفس المنطق:
-//   • العضو بيقدر يخرج بنفسه (بس مش صاحب الحلقة).
-//   • صاحب الحلقة بيقدر يشيل عضو، أو يحذف الحلقة كلها.
-//   • مفيش صلاحية زيادة عن كده: التعديل على الحلقة نفسها لسه ممنوع،
-//     ومحدش بيقدر يمسح عضوية حد تاني غير صاحب الحلقة.
+//   • العضو بيقدر يخرج بنفسه (بس مش صاحب الختمة).
+//   • صاحب الختمة بيقدر يشيل عضو، أو يحذف الختمة كلها.
+//   • مفيش صلاحية زيادة عن كده: التعديل على الختمة نفسها لسه ممنوع،
+//     ومحدش بيقدر يمسح عضوية حد تاني غير صاحب الختمة.
+//
+// الختمات العامة:
+//   • الحلقة نفسها (circles) لسه للأعضاء بس، ومحدش برّه بيقراها.
+//   • اللي بيظهر للناس مستند تاني: publicCircles، وفيه الاسم وعدد الختمات
+//     والتقدّم بس — من غير أسماء أعضاء ولا صاحب الختمة ولا الأكواد.
+//   • المستند ده مكتوب بحيث مستحيل يختلف عن الحلقة: القواعد بتقارن كل رقم
+//     فيه بالحلقة بعد الكتابة في نفس العملية.
+//   • صاحب الختمة هو الوحيد اللي بينشئه أو يمسحه، فمفيش مستند ظهور يتيم.
+//
+// عدد الختمات:
+//   • doneCount هو تقدّم الجولة الحالية، وkhatmaCount هو عدد الختمات الكاملة.
+//   • الاتنين بيتحركوا بس مع جزء حقيقي بيتحوّل من «قيد القراءة» لـ«مكتمل»
+//     في نفس العملية، وبيتحققوا هنا على السيرفر.
+//   • khatmaCount بيزيد واحد بس لما doneCount كان ٢٩، والجولة بتتغيّر معاه.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -21,6 +35,14 @@ service cloud.firestore {
       return /databases/$(database)/documents/circles/$(circleId);
     }
 
+    function openPath(circleId) {
+      return /databases/$(database)/documents/publicCircles/$(circleId);
+    }
+
+    function juzPath(circleId, juzId) {
+      return /databases/$(database)/documents/circles/$(circleId)/juz/$(juzId);
+    }
+
     function circleExists(circleId) {
       return exists(circlePath(circleId));
     }
@@ -29,13 +51,21 @@ service cloud.firestore {
       return get(circlePath(circleId)).data;
     }
 
-    // هل اللي بيكتب عضو في الحلقة دي؟
+    function circleRound(circleId) {
+      return circleDoc(circleId).get('round', 1);
+    }
+
+    function isPublicCircle(circleId) {
+      return circleExists(circleId) && circleDoc(circleId).get('visibility', 'private') == 'public';
+    }
+
+    // هل اللي بيكتب عضو في الختمة دي؟
     function isMember(circleId) {
       return signedIn()
         && exists(/databases/$(database)/documents/circles/$(circleId)/members/$(request.auth.uid));
     }
 
-    // هل اللي بيكتب صاحب الحلقة؟ (لازم نتأكد إن الحلقة موجودة الأول،
+    // هل اللي بيكتب صاحب الختمة؟ (لازم نتأكد إن الختمة موجودة الأول،
     // لأن get على مستند مش موجود بيرمي خطأ في القواعد ويرفض العملية.)
     function isCircleOwner(circleId) {
       return signedIn()
@@ -55,21 +85,103 @@ service cloud.firestore {
       return name is string && name.size() >= 2 && name.size() <= 40;
     }
 
-    // ---------- الحلقة ----------
+    // جزء بيتحوّل دلوقتي من «قيد القراءة» لـ«مكتمل»، وبيخص الجولة دي.
+    function freshlyDone(circleId, juzId, round) {
+      return juzId is string
+        && juzId.size() > 0
+        && exists(juzPath(circleId, juzId))
+        && get(juzPath(circleId, juzId)).data.state == 'reading'
+        && getAfter(juzPath(circleId, juzId)).data.state == 'done'
+        && getAfter(juzPath(circleId, juzId)).data.get('round', 1) == round;
+    }
+
+    // أرقام الختمة: إما ثابتة، أو زادت واحد مع جزء خلص فعلاً، أو الجولة
+    // خلصت (٣٠ جزء) فبدأت جولة جديدة وعدد الختمات زاد واحد.
+    function countersOk(circleId) {
+      let beforeDone = resource.data.get('doneCount', 0);
+      let beforeKhatmas = resource.data.get('khatmaCount', 0);
+      let beforeRound = resource.data.get('round', 1);
+      let afterDone = request.resource.data.get('doneCount', 0);
+      let afterKhatmas = request.resource.data.get('khatmaCount', 0);
+      let afterRound = request.resource.data.get('round', 1);
+      let juzId = request.resource.data.get('lastJuz', '');
+      let sameRound = afterRound == beforeRound
+        && afterKhatmas == beforeKhatmas
+        && (
+          afterDone == beforeDone
+          || (afterDone == beforeDone + 1 && freshlyDone(circleId, juzId, afterRound))
+        );
+      let nextRound = afterRound == beforeRound + 1
+        && afterKhatmas == beforeKhatmas + 1
+        && afterDone == 0
+        && beforeDone == 29
+        && freshlyDone(circleId, juzId, beforeRound);
+      return sameRound || nextRound;
+    }
+
+    // الرؤية: صاحب الختمة بس بيغيّرها، ومستند الظهور لازم يطابقها في نفس
+    // العملية — موجود لو عامة، وممسوح لو خاصة. كده مستحيل تفضل الختمة
+    // ظاهرة للناس بعد ما صاحبها يقفلها.
+    function visibilityOk(circleId) {
+      let before = resource.data.get('visibility', 'private');
+      let after = request.resource.data.get('visibility', 'private');
+      let openAfter = existsAfter(openPath(circleId));
+      return after == before
+        ? (after == 'public' ? openAfter : !openAfter)
+        : (isCircleOwner(circleId) && (after == 'public' ? openAfter : !openAfter));
+    }
+
+    // الجزء اللي بيتعلّم مكتمل لازم يكون هو نفسه اللي حرّك عدّاد الختمة.
+    function circleCountersMoved(circleId) {
+      let before = circleDoc(circleId);
+      let after = getAfter(circlePath(circleId)).data;
+      let beforeDone = before.get('doneCount', 0);
+      let afterDone = after.get('doneCount', 0);
+      let sameRound = after.get('round', 1) == before.get('round', 1)
+        && after.get('khatmaCount', 0) == before.get('khatmaCount', 0)
+        && afterDone == beforeDone + 1;
+      let nextRound = after.get('round', 1) == before.get('round', 1) + 1
+        && after.get('khatmaCount', 0) == before.get('khatmaCount', 0) + 1
+        && beforeDone == 29
+        && afterDone == 0;
+      return sameRound || nextRound;
+    }
+
+    // أرقام مستند الظهور لازم تساوي أرقام الختمة بعد الكتابة بالظبط.
+    function openCountersMatch(circleId) {
+      let after = getAfter(circlePath(circleId)).data;
+      return request.resource.data.khatmaCount == after.get('khatmaCount', 0)
+        && request.resource.data.done == after.get('doneCount', 0)
+        && request.resource.data.round == after.get('round', 1);
+    }
+
+    // ---------- الختمة ----------
     match /circles/{circleId} {
-      // القراءة للأعضاء بس.
+      // القراءة للأعضاء بس. اللي برّه بيشوف publicCircles.
       allow read: if isMember(circleId);
 
       // الإنشاء: أي مستخدم مسجل، بشرط إنه هو اللي أنشأها وبشكل بيانات صحيح.
       allow create: if signedIn()
         && request.resource.data.createdBy == request.auth.uid
         && validName(request.resource.data.name)
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.get('visibility', 'private') in ['public', 'private']
+        && request.resource.data.get('round', 1) == 1
+        && request.resource.data.get('khatmaCount', 0) == 0
+        && request.resource.data.get('doneCount', 0) == 0;
 
-      // الحلقة نفسها مش بتتعدل: التقدّم والحالة محسوبين من الأجزاء.
-      allow update: if false;
+      // التعديل: الاسم والصاحب ثابتين، والرؤية لصاحب الختمة بس، والأرقام
+      // مربوطة بالأجزاء. مفيش أي حاجة تانية بتتعدل.
+      allow update: if signedIn()
+        && isMember(circleId)
+        && request.resource.data.name == resource.data.name
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && visibilityOk(circleId)
+        && countersOk(circleId);
 
-      // الحذف: صاحب الحلقة بس. ده اللي بيقفل الحلقة على كل الأعضاء.
+      // الحذف: صاحب الختمة بس. ده اللي بيقفل الختمة على كل الأعضاء، وهو
+      // كمان اللي بيضمن إن كل ختمة ليها صاحب — لأن صاحبها مش بيخرج منها.
       allow delete: if isCircleOwner(circleId);
     }
 
@@ -77,28 +189,38 @@ service cloud.firestore {
     match /circles/{circleId}/members/{memberId} {
       allow read: if isMember(circleId);
 
-      // الانضمام: لازم تكون بتحط نفسك، ومعاك كود الدعوة بتاع صاحب الحلقة.
+      // الانضمام: لازم تكون بتحط نفسك، ومعاك كود الدعوة بتاع صاحب الختمة.
+      // والختمة العامة ينفع تنضم لها من غير كود، بس من غير كود خالص —
+      // مش بكود غلط.
       allow create: if signedIn()
         && memberId == request.auth.uid
         && request.resource.data.uid == request.auth.uid
         && validName(request.resource.data.name)
         && exists(circlePath(circleId))
-        && request.resource.data.code is string
-        && validCode(request.resource.data.code)
-        && exists(/databases/$(database)/documents/inviteCodes/$(request.resource.data.code))
-        && codeDoc(request.resource.data.code).circleId == circleId
-        && codeDoc(request.resource.data.code).createdBy == circleDoc(circleId).createdBy;
+        && (
+          (
+            request.resource.data.get('code', '') is string
+            && validCode(request.resource.data.get('code', ''))
+            && exists(/databases/$(database)/documents/inviteCodes/$(request.resource.data.get('code', '')))
+            && codeDoc(request.resource.data.get('code', '')).circleId == circleId
+            && codeDoc(request.resource.data.get('code', '')).createdBy == circleDoc(circleId).createdBy
+          )
+          || (
+            isPublicCircle(circleId)
+            && !('code' in request.resource.data.keys())
+          )
+        );
 
       // تعديل الاسم بتاعك انت بس، ومن غير ما تلمس أي حاجة تانية.
       allow update: if memberId == request.auth.uid
         && request.resource.data.uid == resource.data.uid
-        && request.resource.data.code == resource.data.code
+        && request.resource.data.get('code', '') == resource.data.get('code', '')
         && validName(request.resource.data.name);
 
       // الخروج والشيل:
-      //   • العضو بيشيل عضويته هو، بشرط إنه مش صاحب الحلقة — صاحب الحلقة
-      //     بيحذف الحلقة، مش بيخرج منها ويسيبها من غير حد مسؤول عنها.
-      //   • صاحب الحلقة بيشيل أي عضو تاني.
+      //   • العضو بيشيل عضويته هو، بشرط إنه مش صاحب الختمة — صاحب الختمة
+      //     بيحذف الختمة، مش بيخرج منها ويسيبها من غير حد مسؤول عنها.
+      //   • صاحب الختمة بيشيل أي عضو تاني.
       allow delete: if signedIn()
         && circleExists(circleId)
         && (
@@ -108,12 +230,15 @@ service cloud.firestore {
     }
 
     // ---------- الأجزاء ----------
-    match /circles/{circleId}/juz/{juzNumber} {
+    match /circles/{circleId}/juz/{juzId} {
       allow read: if isMember(circleId);
 
       // الحجز: عضو، بيحجز لنفسه، جزء رقمه صح، وحالته «قيد القراءة».
       // الإنشاء في Firestore بينجح بس لو المستند مش موجود، فجزء محجوز
       // مستحيل يتحجز تاني — والقيد ده هو اللي بيتحقق على السيرفر.
+      //
+      // معرّف المستند «الجولة-الرقم» (٢-٥)، والجولة الأولى كان معرّفها
+      // الرقم بس (٥)، فبنرفض الاتنين لو موجودين.
       allow create: if isMember(circleId)
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.state == 'reading'
@@ -121,21 +246,30 @@ service cloud.firestore {
         && request.resource.data.number is int
         && request.resource.data.number >= 1
         && request.resource.data.number <= 30
-        && string(request.resource.data.number) == juzNumber;
+        && request.resource.data.get('round', 1) == circleRound(circleId)
+        && juzId == string(request.resource.data.get('round', 1)) + '-' + string(request.resource.data.number)
+        && !exists(juzPath(circleId, juzId))
+        && (
+          request.resource.data.get('round', 1) > 1
+          || !exists(juzPath(circleId, string(request.resource.data.number)))
+        );
 
       // إنهاء القراءة: صاحب الجزء بس، ومن «قيد القراءة» لـ«مكتمل» بس،
-      // ومن غير ما يغيّر صاحب الجزء ولا اسمه ولا رقمه.
+      // ومن غير ما يغيّر صاحب الجزء ولا اسمه ولا رقمه ولا جولته —
+      // ولازم عدّاد الختمة يتحرك معاه في نفس العملية.
       allow update: if isMember(circleId)
         && resource.data.ownerUid == request.auth.uid
         && resource.data.state == 'reading'
         && request.resource.data.state == 'done'
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.ownerName == resource.data.ownerName
-        && request.resource.data.number == resource.data.number;
+        && request.resource.data.number == resource.data.number
+        && request.resource.data.get('round', 1) == resource.data.get('round', 1)
+        && circleCountersMoved(circleId);
 
       // فك الحجز: صاحب الجزء بيشيل حجزه بنفسه.
-      // وصاحب الحلقة بيشيل حجز أي عضو — ده اللي بيخلّي «شيل عضو» و«احذف
-      // الحلقة» ينفعوا ينضّفوا الأجزاء، ومن غير كده تفضل أجزاء محجوزة لغير أعضاء.
+      // وصاحب الختمة بيشيل حجز أي عضو — ده اللي بيخلّي «شيل عضو» و«احذف
+      // الختمة» ينفعوا ينضّفوا الأجزاء، ومن غير كده تفضل أجزاء محجوزة لغير أعضاء.
       allow delete: if circleExists(circleId)
         && (
           (isMember(circleId) && resource.data.ownerUid == request.auth.uid)
@@ -143,12 +277,42 @@ service cloud.firestore {
         );
     }
 
+    // ---------- الختمات المفتوحة (الظهور للكل) ----------
+    //
+    // المستند ده هو اللي أي حد مسجل بيقراه: الاسم، عدد الختمات، والتقدّم.
+    // مفيش فيه أي بيانات عن الأعضاء، ولا uid صاحب الختمة، ولا كود الدعوة.
+    match /publicCircles/{circleId} {
+      allow read: if signedIn() && resource.data.get('visibility', '') == 'public';
+
+      // الإنشاء: صاحب الختمة بس، والختمة نفسها لازم تكون عامة.
+      allow create: if signedIn()
+        && isCircleOwner(circleId)
+        && isPublicCircle(circleId)
+        && request.resource.data.circleId == circleId
+        && request.resource.data.visibility == 'public'
+        && request.resource.data.name == circleDoc(circleId).name
+        && openCountersMatch(circleId);
+
+      // التحديث: العضو بيعكس أرقام الختمة بس، وممنوع يلمس الاسم أو الرؤية
+      // أو المعرّف. والأرقام لازم تطابق الختمة بعد الكتابة، فمستحيل حد
+      // يكتب عدد ختمات مش حقيقي.
+      allow update: if signedIn()
+        && isMember(circleId)
+        && request.resource.data.circleId == resource.data.circleId
+        && request.resource.data.name == resource.data.name
+        && request.resource.data.visibility == 'public'
+        && openCountersMatch(circleId);
+
+      // المسح: صاحب الختمة بس — لما يقفلها أو يحذفها.
+      allow delete: if isCircleOwner(circleId);
+    }
+
     // ---------- أكواد الدعوة ----------
     match /inviteCodes/{code} {
-      // أي مستخدم مسجل يقدر يقرأ الكود عشان يعرف الحلقة.
+      // أي مستخدم مسجل يقدر يقرأ الكود عشان يعرف الختمة.
       allow read: if signedIn();
 
-      // الكود بيتعمل من صاحب الحلقة بس، ومربوط بحلقته.
+      // الكود بيتعمل من صاحب الختمة بس، ومربوط بختمته.
       allow create: if signedIn()
         && validCode(code)
         && request.resource.data.code == code
@@ -159,7 +323,7 @@ service cloud.firestore {
 
       allow update: if false;
 
-      // الكود بيتشال مع الحلقة: صاحبها بس، ولازم الحلقة تكون لسه موجودة.
+      // الكود بيتشال مع الختمة: صاحبها بس، ولازم الختمة تكون لسه موجودة.
       allow delete: if signedIn()
         && resource.data.circleId is string
         && exists(circlePath(resource.data.circleId))
@@ -197,7 +361,7 @@ service cloud.firestore {
       }
     }
 
-    // ---------- سجل الحلقات بتاع كل مستخدم ----------
+    // ---------- سجل الختمات بتاع كل مستخدم ----------
     match /users/{uid}/circles/{circleId} {
       allow read: if signedIn() && uid == request.auth.uid;
       allow create: if signedIn()
@@ -206,9 +370,9 @@ service cloud.firestore {
         && isMember(circleId);
       allow update: if false;
 
-      // الحذف: صاحب السجل بيشيل حلقة من قايمته، أو صاحب الحلقة بينضّف
-      // قايمة كل عضو لما يحذف الحلقة أو يشيل عضو. من غير التانية دي،
-      // الأعضاء بيفضلوا شايفين حلقات ميتة في «حلقاتي».
+      // الحذف: صاحب السجل بيشيل ختمة من قايمته، أو صاحب الختمة بينضّف
+      // قايمة كل عضو لما يحذف الختمة أو يشيل عضو. من غير التانية دي،
+      // الأعضاء بيفضلوا شايفين ختمات ميتة في «ختماتي».
       allow delete: if signedIn()
         && (
           uid == request.auth.uid

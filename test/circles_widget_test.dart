@@ -52,11 +52,11 @@ void main() {
     final CirclesController controller = await pumpCircles(tester, repo);
     addTearDown(controller.dispose);
 
-    expect(find.text('حلقات رضا'), findsWidgets);
-    expect(find.text('حلقاتي'), findsOneWidget);
-    expect(find.text('إنشاء حلقة'), findsOneWidget);
+    expect(find.text('خاتمة قرآن'), findsWidgets);
+    expect(find.text('ختماتي'), findsOneWidget);
+    expect(find.text('إنشاء ختمة'), findsOneWidget);
     expect(find.text('انضم بكود'), findsOneWidget);
-    expect(find.text('مفيش حلقات لسه. اعمل حلقة جديدة أو انضم بكود من حد.'), findsOneWidget);
+    expect(find.text('مفيش ختمات لسه. اعمل ختمة جديدة أو انضم بكود من حد.'), findsOneWidget);
   });
 
   testWidgets('من غير نت بتظهر رسالة صريحة إن مفيش اتصال', (WidgetTester tester) async {

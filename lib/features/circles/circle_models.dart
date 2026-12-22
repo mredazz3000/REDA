@@ -1,4 +1,4 @@
-/// نماذج حلقات رضا: الختمة، الأجزاء الـ٣٠، والتقدّم.
+/// نماذج خاتمة قرآن: الختمة، الأجزاء الـ٣٠، والتقدّم.
 library;
 
 /// عدد أجزاء الختمة.
@@ -20,6 +20,22 @@ enum JuzState {
   final String label;
 }
 
+/// رؤية الختمة: عامة أي حد في التطبيق يلاقيها وينضم، أو خاصة بالكود بس.
+enum CircleVisibility {
+  public('عامة'),
+  private('خاصة');
+
+  const CircleVisibility(this.label);
+
+  final String label;
+
+  /// القيمة اللي بتتخزن في Firestore.
+  String get stored => this == CircleVisibility.public ? 'public' : 'private';
+
+  static CircleVisibility fromStored(Object? value) =>
+      value == 'public' ? CircleVisibility.public : CircleVisibility.private;
+}
+
 /// جزء واحد في ختمة: رقمه، حالته، وصاحبه لو محجوز.
 class JuzSlot {
   const JuzSlot({
@@ -27,6 +43,8 @@ class JuzSlot {
     required this.state,
     this.ownerUid,
     this.ownerName,
+    this.docId,
+    this.round = 1,
   });
 
   final int number;
@@ -34,10 +52,20 @@ class JuzSlot {
   final String? ownerUid;
   final String? ownerName;
 
+  /// معرّف المستند في Firestore: «الجولة-الرقم» (مثال ٢-٥).
+  /// الأجزاء اللي اتحجزت قبل الجولات مستندها بالرقم بس (مثال ٥).
+  final String? docId;
+
+  /// رقم الجولة اللي الجزء ده منها.
+  final int round;
+
   bool get isAvailable => state == JuzState.available;
 
   /// هل الجزء ده محجوز للشخص ده؟
   bool isMine(String? uid) => uid != null && ownerUid == uid;
+
+  /// معرّف المستند اللي بيتكتب عليه.
+  String get id => docId ?? '$number';
 }
 
 /// عضو في الحلقة: مين هو، واسمه، وهل هو صاحب الحلقة.
@@ -49,7 +77,7 @@ class CircleMember {
   final bool isOwner;
 }
 
-/// ختمة واحدة: اسمها، والأجزاء الـ٣٠ بحالتها وأصحابها.
+/// ختمة واحدة: اسمها، والأجزاء الـ٣٠ بحالتها وأصحابها، وعدد الختمات اللي اكتملت.
 class Circle {
   const Circle({
     required this.id,
@@ -58,19 +86,33 @@ class Circle {
     required this.slots,
     this.memberCount = 1,
     this.members = const <CircleMember>[],
+    this.khatmaCount = 0,
+    this.round = 1,
+    this.visibility = CircleVisibility.private,
   });
 
   final String id;
   final String name;
   final String createdBy;
 
-  /// الأجزاء الـ٣٠ بالترتيب، من ١ لـ٣٠.
+  /// أجزاء الجولة الحالية بالترتيب، من ١ لـ٣٠.
   final List<JuzSlot> slots;
 
   final int memberCount;
 
   /// الأعضاء بأسمائهم. فاضية لو لسه ما وصلتش من السيرفر.
   final List<CircleMember> members;
+
+  /// عدد الختمات الكاملة اللي اتختمت في الحلقة دي.
+  final int khatmaCount;
+
+  /// رقم الجولة الحالية: كل ختمة كاملة بتفتح جولة جديدة.
+  final int round;
+
+  /// هل الختمة ظاهرة للناس كلها، ولا بالكود بس؟
+  final CircleVisibility visibility;
+
+  bool get isPublic => visibility == CircleVisibility.public;
 
   /// هل الشخص ده صاحب الحلقة؟
   bool isOwner(String? uid) => uid != null && createdBy == uid;
@@ -90,7 +132,7 @@ class Circle {
 
   int get available => slots.where((JuzSlot s) => s.state == JuzState.available).length;
 
-  /// التقدّم من ٠ لـ١، محسوب من الأجزاء المكتملة.
+  /// التقدّم من ٠ لـ١، محسوب من أجزاء الجولة الحالية.
   double get progress => slots.isEmpty ? 0 : completed / slots.length;
 
   /// النسبة المئوية للعرض.
@@ -101,14 +143,6 @@ class Circle {
   /// الجزء رقم [number]، من ١ لـ٣٠.
   JuzSlot juz(int number) => slots[number - 1];
 
-  /// ختمة جديدة بنفس الاسم: كل الأجزاء متاحة من الأول.
-  Circle restart(String newId) => Circle(
-        id: newId,
-        name: name,
-        createdBy: createdBy,
-        slots: emptySlots(),
-      );
-
   /// نفس الحلقة بأعضاء محدّثين، من غير ما نلمس الأجزاء.
   Circle withMembers(List<CircleMember> updated) => Circle(
         id: id,
@@ -117,6 +151,9 @@ class Circle {
         slots: slots,
         memberCount: updated.isEmpty ? memberCount : updated.length,
         members: updated,
+        khatmaCount: khatmaCount,
+        round: round,
+        visibility: visibility,
       );
 
   /// ٣٠ جزء كلهم «متاح».
@@ -127,19 +164,25 @@ class Circle {
       );
 }
 
-/// سطر في قائمة «حلقاتي».
+/// سطر في قايمة «ختماتي» أو في قايمة الختمات المفتوحة.
 class CircleSummary {
   const CircleSummary({
     required this.id,
     required this.name,
     required this.completed,
-    this.isComplete = false,
+    this.khatmaCount = 0,
   });
 
   final String id;
   final String name;
+
+  /// أجزاء الجولة الحالية اللي خلصت.
   final int completed;
-  final bool isComplete;
+
+  /// عدد الختمات الكاملة.
+  final int khatmaCount;
+
+  bool get isComplete => completed >= kTotalJuz;
 
   int get progressPercent => ((completed / kTotalJuz) * 100).round();
 }
