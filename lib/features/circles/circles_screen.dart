@@ -30,7 +30,13 @@ class _CirclesScreenState extends State<CirclesScreen> {
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? CirclesController();
     _controller.addListener(_onChange);
-    _controller.init();
+    // التهيئة بعد أول إطار: الكنترولر بيبلّغ عن حالة «تحميل» فورًا، والإبلاغ
+    // ده جوه initState معناه setState أثناء البناء.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _controller.init();
+      }
+    });
   }
 
   void _onChange() {
