@@ -43,6 +43,7 @@ class QuranStore extends ChangeNotifier {
   static const String _bookmarksKey = 'quran.bookmarks';
   static const String _lastReadKey = 'quran.lastRead';
   static const String _fontSizeKey = 'quran.fontSize';
+  static const String _reciterKey = 'quran.reciter';
 
   static const double minFontSize = 18;
   static const double maxFontSize = 44;
@@ -68,10 +69,14 @@ class QuranStore extends ChangeNotifier {
   final List<QuranPosition> _bookmarks = <QuranPosition>[];
   QuranPosition? _lastRead;
   double _fontSize = defaultFontSize;
+  String? _reciterCode;
 
   List<QuranPosition> get bookmarks => List<QuranPosition>.unmodifiable(_bookmarks);
   QuranPosition? get lastRead => _lastRead;
   double get fontSize => _fontSize;
+
+  /// معرّف تلاوة القارئ اللي اختاره المستخدم، أو null لو لسه ما اختارش.
+  String? get reciterCode => _reciterCode;
 
   bool isBookmarked(int surah, int ayah) =>
       _bookmarks.any((QuranPosition p) => p.surah == surah && p.ayah == ayah);
@@ -84,6 +89,7 @@ class QuranStore extends ChangeNotifier {
     _lastRead = QuranPosition.parse(_prefs.getString(_lastReadKey));
     final double? size = _prefs.getDouble(_fontSizeKey);
     if (size != null) _fontSize = size.clamp(minFontSize, maxFontSize);
+    _reciterCode = _prefs.getString(_reciterKey);
   }
 
   Future<void> setFontSize(double value) async {
@@ -92,6 +98,14 @@ class QuranStore extends ChangeNotifier {
     _fontSize = next;
     notifyListeners();
     await _prefs.setDouble(_fontSizeKey, next);
+  }
+
+  /// يحفظ القارئ المختار، فالتلاوة تفضل هي هي بعد قفل التطبيق.
+  Future<void> setReciterCode(String code) async {
+    if (code == _reciterCode) return;
+    _reciterCode = code;
+    notifyListeners();
+    await _prefs.setString(_reciterKey, code);
   }
 
   Future<void> increaseFontSize([double step = 2]) => setFontSize(_fontSize + step);
