@@ -4,6 +4,7 @@
 /// (`hijriFromDate`)، فمفيش مصدر تاني للتواريخ.
 library;
 
+import '../../quran/quran_models.dart' show arabicNumber;
 import '../hijri/hijri_date.dart';
 import '../prayer/prayer_time.dart' show to12Hour;
 
@@ -147,6 +148,6 @@ String daysLeftText(int days) {
   if (days <= 0) return 'النهاردة';
   if (days == 1) return 'باقي يوم واحد';
   if (days == 2) return 'باقي يومين';
-  if (days <= 10) return 'باقي $days أيام';
-  return 'باقي $days يوم';
+  if (days <= 10) return 'باقي ${arabicNumber(days)} أيام';
+  return 'باقي ${arabicNumber(days)} يوم';
 }

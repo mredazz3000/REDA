@@ -158,7 +158,7 @@ void main() {
       await pumpRamadan(tester, prayers: prayers, today: DateTime(2026, 2, 20));
 
       expect(find.text('اليوم ٣ من رمضان'), findsOneWidget);
-      expect(find.text('باقي 27 يوم من الشهر'), findsOneWidget);
+      expect(find.text('باقي ٢٧ يوم من الشهر'), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('ramadanSuhoor')), findsOneWidget);
       expect(find.text('٥:١٤ ص'), findsOneWidget);
       expect(find.text('٥:٠٠ م'), findsOneWidget);
@@ -179,7 +179,7 @@ void main() {
       final PrayerController prayers = await buildController(ok: true);
       await pumpRamadan(tester, prayers: prayers, today: DateTime(2026, 12, 22));
 
-      expect(find.text('باقي 48 يوم'), findsOneWidget);
+      expect(find.text('باقي ٤٨ يوم'), findsOneWidget);
       expect(find.textContaining('٨ فبراير ٢٠٢٧'), findsWidgets);
       expect(find.byKey(const ValueKey<String>('ramadanFasting')), findsNothing);
       expect(find.byKey(const ValueKey<String>('ramadanSuhoor')), findsNothing);
@@ -189,7 +189,7 @@ void main() {
       final PrayerController prayers = await buildController(ok: true);
       await pumpRamadan(tester, prayers: prayers, today: DateTime(2026, 4, 1));
 
-      expect(find.text('باقي 313 يوم'), findsOneWidget);
+      expect(find.text('باقي ٣١٣ يوم'), findsOneWidget);
       expect(find.textContaining('على رمضان اللي جاي'), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('ramadanSuhoor')), findsNothing);
     });

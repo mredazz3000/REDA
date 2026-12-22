@@ -120,8 +120,9 @@ void main() {
       expect(daysLeftText(0), 'النهاردة');
       expect(daysLeftText(1), 'باقي يوم واحد');
       expect(daysLeftText(2), 'باقي يومين');
-      expect(daysLeftText(5), 'باقي 5 أيام');
-      expect(daysLeftText(48), 'باقي 48 يوم');
+      expect(daysLeftText(5), 'باقي ٥ أيام');
+      expect(daysLeftText(48), 'باقي ٤٨ يوم');
+      expect(daysLeftText(313), 'باقي ٣١٣ يوم');
     });
   });
 }

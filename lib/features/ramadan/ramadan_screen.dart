@@ -103,7 +103,7 @@ class _HeroCard extends StatelessWidget {
               const Icon(Icons.nights_stay_rounded, size: 16, color: RedaColors.gold),
               const SizedBox(width: 8),
               Text(
-                'رمضان ${arabicNumber(status.ramadanStart.year)} هـ',
+                'رمضان ${arabicNumber(status.hijri.year)} هـ',
                 style: const TextStyle(color: RedaColors.muted, fontSize: 12),
               ),
             ],
