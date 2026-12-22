@@ -282,7 +282,8 @@ def build_book(spec: dict, do_fetch: bool, out_dir: str) -> dict:
             "chapters": [c.as_json() for c in chapters],
         }
         blob = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        name = f"{book_dir}/v{volume:02d}.json"
+        # أسماء مسطّحة: أصول الإصدار على GitHub مابتدعمش "/" في اسم الأصل.
+        name = f"{book_dir}-v{volume:02d}.json"
         target = os.path.join(out_dir, name)
         os.makedirs(os.path.dirname(target), exist_ok=True)
         with open(target, "wb") as handle:
