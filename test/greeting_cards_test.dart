@@ -33,6 +33,25 @@ Future<void> pumpScreen(WidgetTester tester, Widget screen) async {
   await tester.pump(const Duration(milliseconds: 120));
 }
 
+/// بيستنى لحد ما [condition] يتحقق، بدل ما نستنى وقت ثابت.
+///
+/// رسم الكارت بيستخدم محرك الرسومات ووقت حقيقي، ووقت الرسم بيطول لما الجهاز
+/// يبقى مشغول (زي ما بيحصل في CI وسط باقي الاختبارات). الانتظار الثابت ٣٠٠
+/// مللي كان بيخلّي الاختبار يفشل على السيرفر ويمرّ محليًا.
+Future<void> waitUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 10),
+}) async {
+  final DateTime deadline = DateTime.now().add(timeout);
+  while (!condition() && DateTime.now().isBefore(deadline)) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 40)),
+    );
+    await tester.pump();
+  }
+}
+
 /// بتسجّل الصورة اللي وصلت بدل ما تفتح شيت مشاركة حقيقي.
 class RecordingSharer implements CardSharer {
   Uint8List? bytes;
@@ -161,9 +180,7 @@ void main() {
       // رسم الصورة بيستخدم محرك الرسومات، فلازم وقت حقيقي مش وقت وهمي.
       await tester.tap(find.byKey(const ValueKey<String>('card-share')));
       await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)),
-      );
+      await waitUntil(tester, () => sharer.calls > 0);
       await tester.pumpAndSettle();
 
       expect(sharer.calls, 1);

@@ -187,7 +187,7 @@ class LibraryLocalStore implements LibraryRepository {
     int done = 0;
     try {
       for (final LibraryVolumeFile file in book.files) {
-        final Uri uri = Uri.parse('$baseUrl/${book.id}/${file.name}');
+        final Uri uri = Uri.parse('$baseUrl/${file.name}');
         final List<int> bytes = await _fetcher(uri);
         if (bytes.length != file.bytes) {
           throw LibraryException(
