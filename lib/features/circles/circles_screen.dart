@@ -221,9 +221,11 @@ class _OfflineCard extends StatelessWidget {
             children: <Widget>[
               Icon(Icons.wifi_off_rounded, size: 16, color: RedaColors.goldDeep),
               SizedBox(width: 6),
-              Text(
-                'مفيش اتصال بالإنترنت',
-                style: TextStyle(color: RedaColors.ink, fontSize: 14, fontWeight: FontWeight.w700),
+              Expanded(
+                child: Text(
+                  'مفيش اتصال بالإنترنت',
+                  style: TextStyle(color: RedaColors.ink, fontSize: 14, fontWeight: FontWeight.w700),
+                ),
               ),
             ],
           ),

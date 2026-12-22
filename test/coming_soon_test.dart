@@ -91,10 +91,16 @@ void main() {
 
     expect(find.byType(CirclesScreen), findsOneWidget);
 
-    // الأزرار حقيقية وبأسمائها، مش أزرار شرح.
+    // الأزرار حقيقية وبأسمائها، مش أزرار شرح. بننزل ليهم لأن الشاشة أطول من الشاشة.
+    expect(find.text('حلقاتي'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('انضم بكود'),
+      find.descendant(of: find.byType(CirclesScreen), matching: find.byType(ListView)).first,
+      const Offset(0, -220),
+    );
+    await tester.pump();
     expect(find.text('إنشاء حلقة'), findsOneWidget);
     expect(find.text('انضم بكود'), findsOneWidget);
-    expect(find.text('حلقاتي'), findsOneWidget);
 
     // في الاختبار مفيش Firebase متاح، فالشاشة بتقول «مفيش اتصال» بدل ما تدّعي
     // إن فيه حلقات أو تقدّم. مفيش أسماء ولا أجزاء وهمية.
