@@ -72,9 +72,17 @@ class _CircleScreenState extends State<CircleScreen> {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
               children: <Widget>[
                 _ProgressCard(circle: circle),
+                if (widget.controller.status == CirclesStatus.cached) ...<Widget>[
+                  const SizedBox(height: 12),
+                  _CachedNote(stuck: widget.controller.cacheStuck),
+                ],
                 if (widget.controller.status == CirclesStatus.offline) ...<Widget>[
                   const SizedBox(height: 12),
                   const _OfflineNote(),
+                ],
+                if (widget.controller.status == CirclesStatus.error) ...<Widget>[
+                  const SizedBox(height: 12),
+                  _FailureNote(message: widget.controller.errorMessage),
                 ],
                 if (circle.khatmaCount > 0) ...<Widget>[
                   const SizedBox(height: 12),
@@ -360,6 +368,43 @@ class _ProgressCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _CachedNote extends StatelessWidget {
+  const _CachedNote({required this.stuck});
+
+  /// السيرفر عدّى وقت الانتظار من غير ما يبعت نسخته.
+  final bool stuck;
+
+  @override
+  Widget build(BuildContext context) {
+    return RedaCard(
+      child: Text(
+        stuck
+            ? 'اللي بتشوفه محفوظ على الجهاز، ومقدرناش نوصل بسيرفر الختمات لحد دلوقتي. '
+                'الحجز والفك محتاجين السيرفر، فهما واقفين لحد ما يرجع.'
+            : 'اللي بتشوفه محفوظ على الجهاز من آخر مرة، وبنحدّثه دلوقتي من السيرفر.',
+        style: const TextStyle(color: RedaColors.muted, fontSize: 12, height: 1.7),
+      ),
+    );
+  }
+}
+
+class _FailureNote extends StatelessWidget {
+  const _FailureNote({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return RedaCard(
+      borderColor: RedaColors.danger.withValues(alpha: 0.4),
+      child: Text(
+        message.isEmpty ? 'حصلت مشكلة، والعملية ما تمتش.' : message,
+        style: const TextStyle(color: RedaColors.danger, fontSize: 12, height: 1.7),
       ),
     );
   }

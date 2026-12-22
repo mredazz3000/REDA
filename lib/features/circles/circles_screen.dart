@@ -63,6 +63,8 @@ class _CirclesScreenState extends State<CirclesScreen> {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
         children: <Widget>[
           if (_controller.status == CirclesStatus.loading) const _LoadingCard(),
+          if (_controller.status == CirclesStatus.cached)
+            _CachedCard(stuck: _controller.cacheStuck),
           if (_controller.status == CirclesStatus.offline) const _OfflineCard(),
           if (_controller.status == CirclesStatus.error) _ErrorCard(message: _controller.errorMessage),
           if (!_controller.hasDisplayName) _NameCard(controller: _controller),
@@ -291,6 +293,44 @@ class _LoadingCard extends StatelessWidget {
               'بيجهّز الختمات…',
               style: TextStyle(color: RedaColors.muted, fontSize: 12.5),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CachedCard extends StatelessWidget {
+  const _CachedCard({required this.stuck});
+
+  /// السيرفر عدّى وقت الانتظار من غير ما يبعت نسخته.
+  final bool stuck;
+
+  @override
+  Widget build(BuildContext context) {
+    return RedaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Row(
+            children: <Widget>[
+              Icon(Icons.sync_rounded, size: 16, color: RedaColors.muted),
+              SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'بنحدّث الختمات',
+                  style: TextStyle(color: RedaColors.ink, fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            stuck
+                ? 'اللي بتشوفه هنا محفوظ على الجهاز، ومقدرناش نوصل بسيرفر الختمات لحد دلوقتي. '
+                    'الحجز والفك محتاجين السيرفر، فهما واقفين لحد ما يرجع.'
+                : 'اللي بتشوفه هنا محفوظ على الجهاز من آخر مرة، وبنحدّثه دلوقتي من السيرفر.',
+            style: const TextStyle(color: RedaColors.muted, fontSize: 12, height: 1.8),
           ),
         ],
       ),
@@ -531,9 +571,13 @@ class _OpenCirclesCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (controller.openFailed)
-            const Text(
-              'قايمة الختمات المفتوحة محتاجة نت. جرّب تاني لما الاتصال يرجع.',
-              style: TextStyle(color: RedaColors.muted, fontSize: 12, height: 1.8),
+            Text(
+              controller.openOffline
+                  ? 'قايمة الختمات المفتوحة محتاجة نت. جرّب تاني لما الاتصال يرجع.'
+                  : (controller.openError.isEmpty
+                      ? 'قايمة الختمات المفتوحة ما جاتش.'
+                      : controller.openError),
+              style: const TextStyle(color: RedaColors.muted, fontSize: 12, height: 1.8),
             )
           else if (open.isEmpty)
             const Text(

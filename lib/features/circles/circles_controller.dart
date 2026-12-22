@@ -17,7 +17,14 @@ enum CirclesStatus {
   /// جاهز، والبيانات من السيرفر.
   ready,
 
-  /// آخر حاجة وصلت من الكاش، ومفيش اتصال.
+  /// اللي بيتعرض محفوظ على الجهاز، والسيرفر لسه ما بعتش نسخته.
+  ///
+  /// ده مش «مفيش اتصال»: الجهاز ممكن يكون متصل تمام، والمستندات دي هي
+  /// اللي في الكاش المحلي وسيرفر Firestore لسه بيرد. الحالة دي بتتقال
+  /// بصراحة، ومش بتنسب للجهاز عطل هو مش فيه.
+  cached,
+
+  /// طلب حقيقي فشل بسبب الشبكة — يعني السيرفر نفسه قال «مش قادر أوصل».
   offline,
 
   /// حصل خطأ، والرسالة في [CirclesController.errorMessage].
@@ -26,10 +33,21 @@ enum CirclesStatus {
 
 /// كل اللي شاشة الحلقات محتاجاه، من غير أي واجهة.
 class CirclesController extends ChangeNotifier {
-  CirclesController({CirclesRepository? repository})
-      : _repository = repository ?? defaultCirclesRepository();
+  CirclesController({
+    CirclesRepository? repository,
+    this.cacheGrace = const Duration(seconds: 8),
+  }) : _repository = repository ?? defaultCirclesRepository();
 
   final CirclesRepository _repository;
+
+  /// قد إيه بنستنى السيرفر يبعت نسخته قبل ما نقول للمستخدم إننا مش قادرين
+  /// نوصله. الدقايق مش محتاجة أكتر من كده، والاتصال البطيء بياخد أقل.
+  final Duration cacheGrace;
+
+  Timer? _cacheTimer;
+  bool _cacheStuck = false;
+  String _openError = '';
+  bool _openOffline = false;
 
   CirclesStatus _status = CirclesStatus.loading;
   String _errorMessage = '';
@@ -59,6 +77,15 @@ class CirclesController extends ChangeNotifier {
 
   /// هل قايمة الختمات المفتوحة محتاجة نت ومش جاية؟
   bool get openFailed => _openFailed;
+
+  /// سبب فشل قايمة الختمات المفتوحة، لو فشلت.
+  String get openError => _openError;
+
+  /// هل فشل قايمة الختمات المفتوحة كان بسبب الشبكة؟
+  bool get openOffline => _openOffline;
+
+  /// هل اللي بيتعرض محفوظ، والسيرفر عدّى وقت الانتظار من غير ما يبعت؟
+  bool get cacheStuck => _cacheStuck;
 
   Circle? get circle => _circle;
   bool get circleFromCache => _circleFromCache;
@@ -101,13 +128,18 @@ class CirclesController extends ChangeNotifier {
         (List<CircleSummary> list) {
           _openCircles = list;
           _openFailed = false;
+          _openError = '';
+          _openOffline = false;
           if (!_disposed) {
             notifyListeners();
           }
         },
         onError: (Object error) {
           // قايمة الختمات المفتوحة زيادة، ومش لازم توقّف الشاشة لوحدها فشلت.
+          // بس السبب الحقيقي بيتقال زي ما هو، مش بيتقفل على «مفيش نت».
           _openFailed = true;
+          _openError = _messageOf(error);
+          _openOffline = error is CirclesException && error.error == CirclesError.offline;
           if (!_disposed) {
             notifyListeners();
           }
@@ -120,6 +152,8 @@ class CirclesController extends ChangeNotifier {
   }
 
   void _fail(Object error) {
+    _cacheTimer?.cancel();
+    _cacheTimer = null;
     if (error is CirclesException) {
       if (error.error == CirclesError.offline) {
         _set(CirclesStatus.offline, message: error.message);
@@ -129,6 +163,47 @@ class CirclesController extends ChangeNotifier {
       return;
     }
     _set(CirclesStatus.error, message: 'حصلت مشكلة، والعملية ما تمتش.');
+  }
+
+  String _messageOf(Object error) {
+    if (error is CirclesException) {
+      return error.message;
+    }
+    return 'حصلت مشكلة، والقايمة ما جاتش.';
+  }
+
+  /// البيانات اللي وصلت محفوظة على الجهاز، والسيرفر لسه ما بعتش نسخته.
+  ///
+  /// ده مش دليل إن مفيش نت، فمفيش أي كلام عن الاتصال هنا. اللي بنعمله إننا
+  /// بنستنى شوية، ولو السيرفر ما ردّش خالص بنقول إننا مش قادرين نوصله —
+  /// وده كلام عن السيرفر، مش عن شبكة الجهاز.
+  void _markCached() {
+    if (_status == CirclesStatus.offline || _status == CirclesStatus.error) {
+      // فشل حقيقي حصل بالفعل، وهو أقوى من إن البيانات محفوظة.
+      return;
+    }
+    if (_status != CirclesStatus.cached) {
+      _cacheStuck = false;
+      _set(CirclesStatus.cached);
+    }
+    _cacheTimer?.cancel();
+    _cacheTimer = Timer(cacheGrace, () {
+      if (_disposed || _status != CirclesStatus.cached) {
+        return;
+      }
+      _cacheStuck = true;
+      notifyListeners();
+    });
+  }
+
+  /// السيرفر بعت نسخته: الاتصال شغال، وأي كلام قديم عن الانقطاع بيتشال.
+  void _markLive() {
+    _cacheTimer?.cancel();
+    _cacheTimer = null;
+    _cacheStuck = false;
+    if (_status == CirclesStatus.cached || _status == CirclesStatus.offline) {
+      _set(CirclesStatus.ready);
+    }
   }
 
   /// بيحفظ اسم العرض.
@@ -258,11 +333,9 @@ class CirclesController extends ChangeNotifier {
         _circle = snapshot.circle;
         _circleFromCache = snapshot.fromCache;
         if (snapshot.fromCache) {
-          _status = CirclesStatus.offline;
-          _errorMessage = CirclesException(CirclesError.offline).message;
-        } else if (_status == CirclesStatus.offline) {
-          _status = CirclesStatus.ready;
-          _errorMessage = '';
+          _markCached();
+        } else {
+          _markLive();
         }
         if (!_disposed) {
           notifyListeners();
@@ -277,6 +350,15 @@ class CirclesController extends ChangeNotifier {
     _circleSub = null;
     _circle = null;
     _circleFromCache = false;
+    _cacheTimer?.cancel();
+    _cacheTimer = null;
+    _cacheStuck = false;
+    // «محفوظ» كانت حالة الختمة اللي اتقفلت، مش حالة القايمة اللي تحتها.
+    // إنما «مفيش اتصال» فحصلت في طلب حقيقي، وبتفضل لحد ما السيرفر يرد تاني.
+    if (_status == CirclesStatus.cached) {
+      _status = CirclesStatus.ready;
+      _errorMessage = '';
+    }
     if (!_disposed) {
       notifyListeners();
     }
@@ -400,6 +482,8 @@ class CirclesController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _cacheTimer?.cancel();
+    _cacheTimer = null;
     _circleSub?.cancel();
     _listSub?.cancel();
     _openSub?.cancel();

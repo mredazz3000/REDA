@@ -24,6 +24,9 @@ enum CirclesError {
   /// القواعد رفضت العملية.
   permissionDenied,
 
+  /// مفيش تسجيل دخول صالح على السيرفر (المستخدم نفسه مش مسجل أو جلسته باظت).
+  auth,
+
   /// العملية دي مش من حق الشخص ده في الحلقة دي.
   notAllowed,
 
@@ -53,6 +56,7 @@ class CirclesException implements Exception {
         CirclesError.notFound => 'الحلقة أو الجزء مش موجود.',
         CirclesError.invalidCode => 'الكود غلط. اتأكد منه وجرّب تاني.',
         CirclesError.permissionDenied => 'مش مسموح لك تعمل العملية دي.',
+        CirclesError.auth => 'مش قادرين نسجّل دخول للسيرفر. اقفل التطبيق وافتحه تاني.',
         CirclesError.notAllowed => 'العملية دي مش من حقك في الحلقة دي.',
         CirclesError.ownerMustDelete =>
           'انت صاحب الحلقة، ومش ينفع تخرج منها. لو مش عايز تكمّل، احذف الحلقة.',
