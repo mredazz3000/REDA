@@ -7,6 +7,7 @@ import 'features/prayer/prayer_service.dart';
 import 'features/settings/settings_store.dart';
 import 'features/shell/root_shell.dart';
 import 'firebase_options.dart';
+import 'quran/quran_audio_service.dart';
 
 // التطبيق بيستخدم أدوات المواقيت والتواريخ من مكان واحد، والاختبارات بتستوردها من هنا.
 export 'features/prayer/prayer_models.dart';
@@ -21,6 +22,8 @@ bool firebaseReady = false;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // خدمة الصوت: التلاوة بتفضل شغالة والشاشة مقفولة.
+  await initQuranAudioService();
   await setupFirebase();
   final SettingsStore settings = await SettingsStore.instance();
   runApp(RedaApp(settings: settings));

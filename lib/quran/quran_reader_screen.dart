@@ -130,6 +130,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
         surah: ayah.surah,
         ayahs: widget.repository.ayahsOfSurah(ayah.surah),
         startAyah: ayah.number,
+        surahName: widget.repository.meta.surah(ayah.surah).name,
       );
       return;
     }
@@ -146,6 +147,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
     await controller.startSurah(
       surah: widget.ayahs.first.surah,
       ayahs: widget.repository.ayahsOfSurah(widget.ayahs.first.surah),
+      surahName: widget.repository.meta.surah(widget.ayahs.first.surah).name,
     );
   }
 

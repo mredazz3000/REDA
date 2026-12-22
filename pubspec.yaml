@@ -22,6 +22,10 @@ dependencies:
   shared_preferences: ^2.5.6
   scrollable_positioned_list: ^0.3.8
   just_audio: ^0.10.6
+  # التلاوة بتكمل والشاشة مقفولة، وأزرار التحكم في الإشعار وشاشة القفل.
+  audio_service: ^0.18.19
+  # تركيز الصوت والمكالمات وخلع السماعة.
+  audio_session: ^0.2.4
   path_provider: ^2.1.7
   crypto: ^3.0.6
   share_plus: ^13.3.1
