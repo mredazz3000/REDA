@@ -20,10 +20,10 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpReda(tester);
-    await openTool(tester, 'التقويم الهجري');
+    await openTool(tester, 'الخلفيات الإسلامية');
 
     expect(find.text('قريبًا'), findsWidgets);
-    expect(find.textContaining('التقويم الشهري'), findsOneWidget);
+    expect(find.textContaining('خلفيات أنيقة'), findsOneWidget);
 
     // مفيش أي زر بيدّعي إنه بينفّذ حاجة.
     expect(find.byType(ElevatedButton), findsNothing);

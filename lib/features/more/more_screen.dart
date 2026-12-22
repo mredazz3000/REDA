@@ -6,9 +6,12 @@ import '../../app/widgets/feature_state.dart';
 import '../../app/widgets/feature_tile.dart';
 import '../../app/widgets/reda_card.dart';
 import '../../app/widgets/reda_page.dart';
+import '../duas/duas_screen.dart';
 import '../guide/guide_screen.dart';
+import '../hijri/hijri_calendar_screen.dart';
 import '../prayer/prayer_controller.dart';
 import '../prayer/prayer_times_screen.dart';
+import '../ramadan/ramadan_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/settings_store.dart';
 import '../tasbih/tasbih_screen.dart';
@@ -32,20 +35,8 @@ class MoreScreen extends StatelessWidget {
       _ToolSpec(
         icon: Icons.calendar_month_rounded,
         label: 'التقويم الهجري',
-        state: FeatureState.comingSoon,
-        open: () => const FeatureInfoScreen(
-          title: 'التقويم الهجري',
-          icon: Icons.calendar_month_rounded,
-          state: FeatureState.comingSoon,
-          summary: 'التاريخ الهجري النهارده ظاهر في الرئيسية. التقويم الشهري الكامل '
-              'بيتجهّز، ومحتاج طريقة حساب موثوقة عشان يطابق التواريخ المحلية.',
-          points: <String>[
-            'شهر هجري كامل بأيامه، وتنقّل بين الشهور.',
-            'تحويل بين التاريخ الهجري والميلادي.',
-            'مناسبات وأيام مهمة في الشهر.',
-          ],
-          footnote: 'التاريخ اللي في الرئيسية جاي من نفس مصدر المواقيت، ومتحقق منه.',
-        ),
+        state: FeatureState.ready,
+        open: () => const HijriCalendarScreen(),
       ),
       _ToolSpec(
         icon: Icons.checklist_rounded,
@@ -145,19 +136,8 @@ class MoreScreen extends StatelessWidget {
       _ToolSpec(
         icon: Icons.volunteer_activism_rounded,
         label: 'الأدعية',
-        state: FeatureState.comingSoon,
-        open: () => const FeatureInfoScreen(
-          title: 'الأدعية',
-          icon: Icons.volunteer_activism_rounded,
-          state: FeatureState.comingSoon,
-          summary: 'أدعية مأثورة مرتبة حسب الحاجة: الهم، الرزق، الشفاء، والسفر.',
-          points: <String>[
-            'أدعية من القرآن والسنة بس.',
-            'تصنيف حسب الموقف.',
-            'نسخ الدعاء ومشاركته.',
-          ],
-          footnote: 'مش بنكتب أدعية من عندنا. النصوص هتتنقل من مصادرها بالكامل.',
-        ),
+        state: FeatureState.ready,
+        open: () => const DuasScreen(),
       ),
       _ToolSpec(
         icon: Icons.library_books_rounded,
@@ -178,19 +158,8 @@ class MoreScreen extends StatelessWidget {
       _ToolSpec(
         icon: Icons.nights_stay_rounded,
         label: 'رمضان',
-        state: FeatureState.comingSoon,
-        open: () => const FeatureInfoScreen(
-          title: 'رمضان',
-          icon: Icons.nights_stay_rounded,
-          state: FeatureState.comingSoon,
-          summary: 'قسم خاص برمضان: عدّاد الأيام، خطة ختمة، وأذكار الشهر.',
-          points: <String>[
-            'عدّاد الأيام المتبقية على رمضان.',
-            'خطة ختمة القرآن في الشهر.',
-            'أدعية وأذكار رمضان.',
-          ],
-          footnote: 'العدّاد محتاج تقويم هجري موثوق، وهو نفس اللي بيتجهّز في قسم التقويم.',
-        ),
+        state: FeatureState.ready,
+        open: () => RamadanScreen(prayers: prayers),
       ),
       _ToolSpec(
         icon: Icons.alarm_rounded,
