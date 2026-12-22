@@ -7,8 +7,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../app/connection_guard.dart';
 import 'library_catalogue.dart';
-import 'library_connection.dart';
 import 'library_models.dart';
 import 'library_repository.dart';
 
@@ -30,24 +30,12 @@ enum BookAvailability {
   failed,
 }
 
-/// نتيجة طلب تنزيل جاي من الواجهة.
-enum DownloadStart {
-  /// التنزيل بدأ.
-  started,
-
-  /// محتاج واي فاي: مفيش تنزيل لحد ما المستخدم يوافق على البيانات بنفسه.
-  needsWifi,
-
-  /// فيه تنزيل شغال للكتاب ده بالفعل.
-  busy,
-}
-
 /// مستودع حالة المكتبة، بيستخدمه الواجهة كلها.
 class LibraryStore extends ChangeNotifier {
   LibraryStore({
     required this.repository,
     required this.prefs,
-    LibraryConnectionProbe? connection,
+    ConnectionProbe? connection,
     DateTime Function()? clock,
   })  : _connection = connection ?? const DeviceConnectionProbe(),
         _clock = clock ?? DateTime.now {
@@ -62,7 +50,7 @@ class LibraryStore extends ChangeNotifier {
   final DateTime Function() _clock;
 
   /// اللي بنسأله قبل أي تنزيل: واي فاي، بيانات موبايل، ولا مفيش نت.
-  final LibraryConnectionProbe _connection;
+  final ConnectionProbe _connection;
 
   static const String _fontKey = 'library.fontSize.v1';
   static const String _bookmarksKey = 'library.bookmarks.v1';
@@ -142,8 +130,8 @@ class LibraryStore extends ChangeNotifier {
     if (_availability[book.id] == BookAvailability.downloading) {
       return DownloadStart.busy;
     }
-    final LibraryConnection connection = await _connection.check();
-    if (connection != LibraryConnection.wifi) return DownloadStart.needsWifi;
+    final ConnectionKind connection = await _connection.check();
+    if (connection != ConnectionKind.wifi) return DownloadStart.needsWifi;
     // السؤال حصل حالاً، فالتنزيل بيكمّل من غير ما يسأل تاني.
     unawaited(downloadBook(book, allowMobileData: true));
     return DownloadStart.started;
@@ -170,28 +158,14 @@ class LibraryStore extends ChangeNotifier {
   Future<void> downloadBook(LibraryBook book, {bool allowMobileData = false}) async {
     if (_availability[book.id] == BookAvailability.downloading) return;
     if (!allowMobileData) {
-      final LibraryConnection connection = await _connection.check();
-      if (connection != LibraryConnection.wifi) {
-        _notices[book.id] = _connectionMessage(connection);
+      final ConnectionKind connection = await _connection.check();
+      if (connection != ConnectionKind.wifi) {
+        _notices[book.id] = connectionRefusalMessage(connection, 'الكتاب');
         notifyListeners();
         return;
       }
     }
     await _download(book);
-  }
-
-  /// سبب إن مفيش تنزيل دلوقتي، حسب نوع الاتصال.
-  String _connectionMessage(LibraryConnection connection) {
-    switch (connection) {
-      case LibraryConnection.mobile:
-        return 'التنزيل على بيانات الموبايل مش بيبدأ من غير موافقتك.';
-      case LibraryConnection.none:
-        return 'مفيش اتصال بالإنترنت دلوقتي. الكتاب محتاج نت مرة واحدة وقت التنزيل.';
-      case LibraryConnection.unknown:
-        return 'مش عارفين نوع الاتصال، فمش بننزّل من غير واي فاي.';
-      case LibraryConnection.wifi:
-        return '';
-    }
   }
 
   Future<void> _download(LibraryBook book) async {

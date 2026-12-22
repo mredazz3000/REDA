@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:reda/library/book_reader_screen.dart';
 import 'package:reda/library/library_catalogue.dart';
-import 'package:reda/library/library_connection.dart';
+import 'package:reda/app/connection_guard.dart';
 import 'package:reda/library/library_models.dart';
 import 'package:reda/library/library_repository.dart';
 import 'package:reda/library/library_search.dart';
@@ -10,6 +10,7 @@ import 'package:reda/library/library_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'library_test_support.dart';
+import 'test_helpers.dart';
 
 LibraryManifest testManifest() {
   final SamplePipelineOutput sample = SamplePipelineOutput.read();
@@ -225,7 +226,7 @@ void main() {
       store = LibraryStore(
         repository: repository,
         prefs: prefs,
-        connection: FakeConnectionProbe(LibraryConnection.wifi),
+        connection: FakeConnectionProbe(ConnectionKind.wifi),
       );
     });
 
@@ -254,7 +255,7 @@ void main() {
           failWith: 'مفيش اتصال بالإنترنت.',
         ),
         prefs: await SharedPreferences.getInstance(),
-        connection: FakeConnectionProbe(LibraryConnection.wifi),
+        connection: FakeConnectionProbe(ConnectionKind.wifi),
       );
       await failing.load();
       await failing.downloadBook(book);
@@ -391,7 +392,7 @@ void main() {
       );
     });
 
-    LibraryStore storeWith(LibraryConnection kind) {
+    LibraryStore storeWith(ConnectionKind kind) {
       return LibraryStore(
         repository: repository,
         prefs: prefs,
@@ -408,7 +409,7 @@ void main() {
     }
 
     test('على الواي فاي التنزيل بيمشي عادي', () async {
-      final LibraryStore store = storeWith(LibraryConnection.wifi);
+      final LibraryStore store = storeWith(ConnectionKind.wifi);
       await store.load();
 
       expect(await store.requestDownload(book), DownloadStart.started);
@@ -419,7 +420,7 @@ void main() {
     });
 
     test('على بيانات الموبايل مفيش تنزيل من غير سؤال', () async {
-      final FakeConnectionProbe probe = FakeConnectionProbe(LibraryConnection.mobile);
+      final FakeConnectionProbe probe = FakeConnectionProbe(ConnectionKind.mobile);
       final LibraryStore store = LibraryStore(
         repository: repository,
         prefs: prefs,
@@ -437,9 +438,9 @@ void main() {
     });
 
     test('لو نوع الاتصال مش معروف، الأمان هو الافتراضي: مفيش تنزيل', () async {
-      for (final LibraryConnection kind in <LibraryConnection>[
-        LibraryConnection.unknown,
-        LibraryConnection.none,
+      for (final ConnectionKind kind in <ConnectionKind>[
+        ConnectionKind.unknown,
+        ConnectionKind.none,
       ]) {
         final FakeLibraryRepository fresh = FakeLibraryRepository(
           manifest: manifest,
@@ -460,7 +461,7 @@ void main() {
     });
 
     test('التنزيل المباشر من غير موافقة بيتوقف على البيانات', () async {
-      final LibraryStore store = storeWith(LibraryConnection.mobile);
+      final LibraryStore store = storeWith(ConnectionKind.mobile);
       await store.load();
 
       await store.downloadBook(book);
@@ -471,7 +472,7 @@ void main() {
     });
 
     test('الموافقة الصريحة بتنزّل على البيانات', () async {
-      final LibraryStore store = storeWith(LibraryConnection.mobile);
+      final LibraryStore store = storeWith(ConnectionKind.mobile);
       await store.load();
 
       await store.downloadOnMobileData(book);
@@ -482,7 +483,7 @@ void main() {
     });
 
     test('رفض التنزيل على البيانات بيسيب الكتاب مش منزّل ويقول السبب', () async {
-      final LibraryStore store = storeWith(LibraryConnection.mobile);
+      final LibraryStore store = storeWith(ConnectionKind.mobile);
       await store.load();
 
       store.declineDownload(book);
@@ -500,7 +501,7 @@ void main() {
           failWith: 'التنزيل وقف في النص.',
         ),
         prefs: prefs,
-        connection: FakeConnectionProbe(LibraryConnection.wifi),
+        connection: FakeConnectionProbe(ConnectionKind.wifi),
       );
       await store.load();
 
@@ -512,26 +513,26 @@ void main() {
 
     test('قراءة نوع الاتصال: الواي فاي بس هو اللي بيسمح', () {
       expect(classifyConnection(<ConnectivityResult>[ConnectivityResult.wifi]),
-          LibraryConnection.wifi);
+          ConnectionKind.wifi);
       expect(
           classifyConnection(
               <ConnectivityResult>[ConnectivityResult.wifi, ConnectivityResult.mobile]),
-          LibraryConnection.wifi);
+          ConnectionKind.wifi);
       expect(classifyConnection(<ConnectivityResult>[ConnectivityResult.ethernet]),
-          LibraryConnection.wifi);
+          ConnectionKind.wifi);
       expect(classifyConnection(<ConnectivityResult>[ConnectivityResult.mobile]),
-          LibraryConnection.mobile);
+          ConnectionKind.mobile);
       expect(
           classifyConnection(
               <ConnectivityResult>[ConnectivityResult.vpn, ConnectivityResult.mobile]),
-          LibraryConnection.mobile);
+          ConnectionKind.mobile);
       expect(classifyConnection(<ConnectivityResult>[ConnectivityResult.none]),
-          LibraryConnection.none);
-      expect(classifyConnection(<ConnectivityResult>[]), LibraryConnection.unknown);
+          ConnectionKind.none);
+      expect(classifyConnection(<ConnectivityResult>[]), ConnectionKind.unknown);
       expect(classifyConnection(<ConnectivityResult>[ConnectivityResult.vpn]),
-          LibraryConnection.unknown);
+          ConnectionKind.unknown);
       expect(classifyConnection(<ConnectivityResult>[ConnectivityResult.bluetooth]),
-          LibraryConnection.unknown);
+          ConnectionKind.unknown);
     });
   });
 }

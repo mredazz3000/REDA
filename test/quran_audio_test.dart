@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reda/app/connection_guard.dart';
 import 'package:reda/quran/quran_audio_api.dart';
 import 'package:reda/quran/quran_audio_catalogue.dart';
 import 'package:reda/quran/quran_audio_controller.dart';
@@ -13,6 +14,8 @@ import 'package:reda/quran/quran_repository.dart';
 import 'package:reda/quran/quran_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:reda/quran/quran_timings.dart';
+
+import 'test_helpers.dart';
 
 /// آية اختبارية بنفس شكل نص التطبيق.
 Ayah _ayah(int surah, int number, String text, int index) =>
@@ -374,6 +377,7 @@ void main() {
       downloads = QuranAudioDownloads(
         rootDirectory: tempDir,
         api: FakeApi(),
+        connection: FakeConnectionProbe(ConnectionKind.wifi),
         fetcher: (Uri uri, {void Function(int, int?)? onProgress}) async =>
             List<int>.filled(1024, 0),
       );
@@ -481,6 +485,7 @@ void main() {
       downloads = QuranAudioDownloads(
         rootDirectory: tempDir,
         api: FakeApi(timings: _sampleTimings()),
+        connection: FakeConnectionProbe(ConnectionKind.wifi),
       );
       await downloads.load();
     });
@@ -589,6 +594,7 @@ void main() {
       return QuranAudioDownloads(
         rootDirectory: tempDir,
         api: api,
+        connection: FakeConnectionProbe(ConnectionKind.wifi),
         fetcher: (Uri uri, {void Function(int, int?)? onProgress}) async {
           onProgress?.call(512, 1024);
           if (throwError != null) throw throwError;
@@ -607,6 +613,8 @@ void main() {
       expect(downloads.totalBytes, 0);
 
       final Future<void> running = downloads.download(reciter, surah);
+      // التنزيل بيسأل عن نوع الاتصال الأول، فالحالة بتتحوّل بعد أول دورة.
+      await Future<void>.delayed(Duration.zero);
       expect(downloads.statusOf(reciter, surah), DownloadStatus.downloading);
       await running;
 
@@ -689,6 +697,7 @@ void main() {
       final QuranAudioDownloads downloads = QuranAudioDownloads(
         rootDirectory: tempDir,
         api: api,
+        connection: FakeConnectionProbe(ConnectionKind.wifi),
         fetcher: (Uri uri, {void Function(int, int?)? onProgress}) async {
           fetchCalls++;
           return List<int>.filled(8, 0);
@@ -703,6 +712,128 @@ void main() {
       expect(downloads.statusOf(kDefaultReciter, 1), DownloadStatus.failed);
       expect(fetchCalls, 0);
       expect(downloads.totalBytes, 0);
+    });
+  });
+
+  group('تنزيل التلاوات على الواي فاي بس', () {
+    late Directory tempDir;
+    late FakeApi api;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('reda-audio-guard-test');
+      api = FakeApi(timings: _sampleTimings(), bytes: 4 * 1024 * 1024);
+    });
+
+    tearDown(() async {
+      await tempDir.delete(recursive: true);
+    });
+
+    QuranAudioDownloads build(ConnectionKind kind) {
+      return QuranAudioDownloads(
+        rootDirectory: tempDir,
+        api: api,
+        connection: FakeConnectionProbe(kind),
+        fetcher: (Uri uri, {void Function(int, int?)? onProgress}) async {
+          onProgress?.call(512, 1024);
+          return List<int>.filled(1024, 7);
+        },
+      );
+    }
+
+    test('على بيانات الموبايل مفيش تنزيل من غير سؤال', () async {
+      final QuranAudioDownloads downloads = build(ConnectionKind.mobile);
+      await downloads.load();
+
+      expect(
+        await downloads.requestDownload(kDefaultReciter, 1),
+        DownloadStart.needsWifi,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(downloads.statusOf(kDefaultReciter, 1), DownloadStatus.none);
+      expect(downloads.entries, isEmpty);
+    });
+
+    test('لو نوع الاتصال مش معروف، الأمان هو الافتراضي: مفيش تنزيل', () async {
+      for (final ConnectionKind kind in <ConnectionKind>[
+        ConnectionKind.unknown,
+        ConnectionKind.none,
+      ]) {
+        final QuranAudioDownloads downloads = build(kind);
+        await downloads.load();
+
+        expect(
+          await downloads.requestDownload(kDefaultReciter, 1),
+          DownloadStart.needsWifi,
+          reason: 'الحالة $kind ماينفعش تنزّل',
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        expect(downloads.entries, isEmpty);
+      }
+    });
+
+    test('التنزيل المباشر من غير موافقة بيتوقف على البيانات', () async {
+      final QuranAudioDownloads downloads = build(ConnectionKind.mobile);
+      await downloads.load();
+
+      await downloads.download(kDefaultReciter, 1);
+
+      expect(downloads.entries, isEmpty);
+      expect(downloads.statusOf(kDefaultReciter, 1), DownloadStatus.none);
+      expect(downloads.noticeOf(kDefaultReciter, 1), contains('بيانات الموبايل'));
+    });
+
+    test('الموافقة الصريحة بتنزّل على البيانات', () async {
+      final QuranAudioDownloads downloads = build(ConnectionKind.mobile);
+      await downloads.load();
+
+      await downloads.downloadOnMobileData(kDefaultReciter, 1);
+
+      expect(downloads.statusOf(kDefaultReciter, 1), DownloadStatus.ready);
+      expect(downloads.noticeOf(kDefaultReciter, 1), isNull);
+    });
+
+    test('على الواي فاي التنزيل بيمشي عادي', () async {
+      final QuranAudioDownloads downloads = build(ConnectionKind.wifi);
+      await downloads.load();
+
+      expect(
+        await downloads.requestDownload(kDefaultReciter, 1),
+        DownloadStart.started,
+      );
+      for (int i = 0; i < 50; i++) {
+        if (downloads.statusOf(kDefaultReciter, 1) == DownloadStatus.ready) break;
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
+      expect(downloads.statusOf(kDefaultReciter, 1), DownloadStatus.ready);
+    });
+
+    test('رفض التنزيل على البيانات بيسيبها مش منزّلة ويقول السبب', () async {
+      final QuranAudioDownloads downloads = build(ConnectionKind.mobile);
+      await downloads.load();
+
+      downloads.declineDownload(kDefaultReciter, 1);
+
+      expect(downloads.entries, isEmpty);
+      expect(downloads.statusOf(kDefaultReciter, 1), DownloadStatus.none);
+      expect(downloads.noticeOf(kDefaultReciter, 1), contains('محتاجة واي فاي'));
+    });
+
+    test('الحجم التقريبي بيتجاب قبل ما المستخدم يوافق، ومن غير تنزيل', () async {
+      final QuranAudioDownloads downloads = build(ConnectionKind.mobile);
+      await downloads.load();
+
+      expect(await downloads.estimatedBytesFor(kDefaultReciter, 1), 4 * 1024 * 1024);
+      expect(api.surahAudioCalls, 1);
+      expect(downloads.entries, isEmpty);
+    });
+
+    test('لو المصدر ما ردّش على سؤال الحجم، بنقول الحقيقة بدل رقم مخترع', () async {
+      api.throwOnAudio = const QuranAudioException('الشبكة وقعت');
+      final QuranAudioDownloads downloads = build(ConnectionKind.mobile);
+      await downloads.load();
+
+      expect(await downloads.estimatedBytesFor(kDefaultReciter, 1), isNull);
     });
   });
 }

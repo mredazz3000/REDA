@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../app/connection_guard.dart';
 import '../../app/theme/reda_theme.dart';
+import '../../app/widgets/mobile_data_prompt.dart';
 import '../../app/widgets/reda_card.dart';
 import '../../app/widgets/reda_page.dart';
 import '../../quran/quran_models.dart' show arabicNumber;
@@ -294,28 +296,13 @@ class _BookAction extends StatelessWidget {
     final DownloadStart start = await store.requestDownload(book);
     if (start != DownloadStart.needsWifi || !context.mounted) return;
 
-    final bool? onMobileData = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: const Text('الكتاب محتاج واي فاي'),
-        content: Text(
-          '«${book.title}» $_sizeLine. التنزيل على بيانات الموبايل بياخد من باقة النت بتاعتك.',
-          style: const TextStyle(height: 1.8),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('استنى الواي فاي'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('نزّل على البيانات', style: TextStyle(color: RedaColors.gold)),
-          ),
-        ],
-      ),
+    final bool onMobileData = await confirmDownloadOnMobileData(
+      context,
+      headline: 'الكتاب محتاج واي فاي',
+      details: '«${book.title}» $_sizeLine',
     );
     if (!context.mounted) return;
-    if (onMobileData ?? false) {
+    if (onMobileData) {
       await store.downloadOnMobileData(book);
     } else {
       store.declineDownload(book);
