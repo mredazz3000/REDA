@@ -30,6 +30,9 @@ enum CirclesError {
   /// صاحب الحلقة مش بينفع يخرج منها، لازم يحذفها.
   ownerMustDelete,
 
+  /// الختمة مقفولة، فمش بتظهر في القايمة العامة.
+  notPublic,
+
   /// أي حاجة تانية.
   unknown,
 }
@@ -53,6 +56,7 @@ class CirclesException implements Exception {
         CirclesError.notAllowed => 'العملية دي مش من حقك في الحلقة دي.',
         CirclesError.ownerMustDelete =>
           'انت صاحب الحلقة، ومش ينفع تخرج منها. لو مش عايز تكمّل، احذف الحلقة.',
+        CirclesError.notPublic => 'الختمة دي مقفولة، ومش بتظهر في القايمة العامة.',
         CirclesError.unknown => 'حصلت مشكلة، والعملية ما تمتش.',
       };
 
@@ -80,16 +84,27 @@ abstract class CirclesRepository {
   Future<void> setDisplayName(String name);
 
   /// بينشئ حلقة جديدة، وصاحبها بيبقى عضو فيها.
-  Future<Circle> createCircle({required String name, required String displayName});
+  /// [isPublic] بيحدد هل تظهر في قايمة الختمات المفتوحة ولا لأ.
+  Future<Circle> createCircle({
+    required String name,
+    required String displayName,
+    bool isPublic = false,
+  });
 
   /// بينضم لحلقة بكود الدعوة.
   Future<Circle> joinByCode({required String code, required String displayName});
 
+  /// بينضم لختمة عامة من غير كود.
+  Future<Circle> joinPublic({required String circleId, required String displayName});
+
   /// بيفضل يبعت الحلقة كل ما يحصل تغيير.
   Stream<CircleSnapshot> watchCircle(String circleId);
 
-  /// قائمة حلقاتي.
+  /// قائمة ختماتي.
   Stream<List<CircleSummary>> watchMyCircles();
+
+  /// قائمة الختمات المفتوحة للكل.
+  Stream<List<CircleSummary>> watchOpenCircles();
 
   /// حجز جزء: عملية ذرّية على السيرفر، فجزء واحد مستحيل يتحجز مرتين.
   Future<void> claimJuz({
@@ -99,19 +114,17 @@ abstract class CirclesRepository {
   });
 
   /// فك الحجز: صاحب الجزء بس.
-  Future<void> releaseJuz({required String circleId, required int number});
+  Future<void> releaseJuz({required String circleId, required JuzSlot slot});
 
-  /// إنهاء القراءة: صاحب الجزء بس.
-  Future<void> markJuzDone({required String circleId, required int number});
+  /// إنهاء القراءة: صاحب الجزء بس. لو ده الجزء الـ٣٠، الختمة بتتحسب
+  /// وتفتح جولة جديدة في نفس العملية.
+  Future<void> markJuzDone({required String circleId, required JuzSlot slot});
 
   /// كود دعوة الحلقة، عشان صاحبها يبعته لغيره.
   Future<String?> inviteCode(String circleId);
 
-  /// ختمة جديدة بعد ما الـ٣٠ يخلصوا.
-  Future<Circle> startNewCircle({
-    required String previousCircleId,
-    required String displayName,
-  });
+  /// صاحب الحلقة بيحوّلها عامة أو خاصة.
+  Future<void> setVisibility({required String circleId, required bool isPublic});
 
   /// خروج عضو من حلقة. الأجزاء اللي حجزها ولسه مقراهاش بترجع متاحة،
   /// واللي خلّصها بتفضل محسوبة في الختمة.

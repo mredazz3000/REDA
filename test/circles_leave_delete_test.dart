@@ -48,7 +48,7 @@ void main() {
 
       await controller.claim(5);
       await controller.claim(6);
-      await controller.markDone(6);
+      await controller.markDone(const JuzSlot(number: 6, state: JuzState.reading));
       expect(repo.claims['circle-1']![5]!.state, JuzState.reading);
       expect(repo.claims['circle-1']![6]!.state, JuzState.done);
 

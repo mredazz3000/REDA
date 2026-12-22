@@ -34,6 +34,11 @@ class FirestoreCirclesRepository implements CirclesRepository {
 
   CollectionReference<Map<String, dynamic>> get _circles => _db.collection('circles');
 
+  /// مستند الظهور: موجود بس للختمات العامة، وفيه اللي أي حد مسجل يقدر يشوفه
+  /// (الاسم، عدد الختمات، والتقدّم) من غير أي بيانات عن الأعضاء.
+  DocumentReference<Map<String, dynamic>> _openRef(String circleId) =>
+      _db.collection('publicCircles').doc(circleId);
+
   @override
   Future<String> ensureSignedIn() async {
     final String? existing = _uid ?? _auth.currentUser?.uid;
@@ -67,17 +72,26 @@ class FirestoreCirclesRepository implements CirclesRepository {
   }
 
   @override
-  Future<Circle> createCircle({required String name, required String displayName}) async {
+  Future<Circle> createCircle({
+    required String name,
+    required String displayName,
+    bool isPublic = false,
+  }) async {
     final String uid = await ensureSignedIn();
     final String trimmed = name.trim();
     try {
-      // الترتيب مهم: الحلقة، وبعدها كود الدعوة، وبعدها العضوية، وبعدها سجل المستخدم.
-      // القواعد على السيرفر بتتحقق من كل خطوة، فمينفعش نعملهم في دفعة واحدة.
+      // الترتيب مهم: الحلقة، وبعدها كود الدعوة، وبعدها العضوية، وبعدها مستند
+      // الظهور لو عامة، وبعدها سجل المستخدم. القواعد على السيرفر بتتحقق من كل
+      // خطوة، فمينفعش نعملهم في دفعة واحدة.
       final DocumentReference<Map<String, dynamic>> circleRef = _circles.doc();
       await circleRef.set(<String, dynamic>{
         'name': trimmed,
         'createdBy': uid,
         'createdAt': FieldValue.serverTimestamp(),
+        'visibility': isPublic ? 'public' : 'private',
+        'round': 1,
+        'khatmaCount': 0,
+        'doneCount': 0,
       });
 
       final String code = await _writeInviteCode(circleRef.id, uid);
@@ -89,6 +103,17 @@ class FirestoreCirclesRepository implements CirclesRepository {
         'joinedAt': FieldValue.serverTimestamp(),
       });
 
+      if (isPublic) {
+        await _openRef(circleRef.id).set(<String, dynamic>{
+          'circleId': circleRef.id,
+          'name': trimmed,
+          'visibility': 'public',
+          'round': 1,
+          'done': 0,
+          'khatmaCount': 0,
+        });
+      }
+
       await _writeUserIndex(uid, circleRef.id, trimmed);
 
       return Circle(
@@ -96,6 +121,9 @@ class FirestoreCirclesRepository implements CirclesRepository {
         name: trimmed,
         createdBy: uid,
         slots: Circle.emptySlots(),
+        khatmaCount: 0,
+        round: 1,
+        visibility: isPublic ? CircleVisibility.public : CircleVisibility.private,
       );
     } on FirebaseException catch (error) {
       throw _mapError(error);
@@ -135,8 +163,33 @@ class FirestoreCirclesRepository implements CirclesRepository {
 
       await _writeUserIndex(uid, circleId, (circleDoc.data()?['name'] as String?) ?? '');
 
-      final Circle circle = await _readCircle(circleId, uid);
-      return circle;
+      return await _readCircle(circleId);
+    } on FirebaseException catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<Circle> joinPublic({required String circleId, required String displayName}) async {
+    final String uid = await ensureSignedIn();
+    try {
+      // الختمة العامة مقروءة من مستند الظهور، لأن الحلقة نفسها للأعضاء بس.
+      final DocumentSnapshot<Map<String, dynamic>> open = await _openRef(circleId).get();
+      if (!open.exists) {
+        throw CirclesException(CirclesError.notPublic);
+      }
+      final String name = (open.data()?['name'] as String?) ?? '';
+
+      // العضوية من غير كود: القواعد بتقبلها للختمات العامة بس.
+      await _circles.doc(circleId).collection('members').doc(uid).set(<String, dynamic>{
+        'uid': uid,
+        'name': displayName.trim(),
+        'joinedAt': FieldValue.serverTimestamp(),
+      });
+
+      await _writeUserIndex(uid, circleId, name);
+
+      return await _readCircle(circleId);
     } on FirebaseException catch (error) {
       throw _mapError(error);
     }
@@ -144,16 +197,18 @@ class FirestoreCirclesRepository implements CirclesRepository {
 
   @override
   Stream<CircleSnapshot> watchCircle(String circleId) {
-    final StreamController<CircleSnapshot> controller =
-        StreamController<CircleSnapshot>.broadcast();
+    final StreamController<CircleSnapshot> controller = StreamController<CircleSnapshot>.broadcast();
     final DocumentReference<Map<String, dynamic>> circleRef = _circles.doc(circleId);
 
     String name = '';
     String createdBy = '';
     bool exists = false;
     bool fromCache = false;
+    int round = 1;
+    int khatmas = 0;
+    CircleVisibility visibility = CircleVisibility.private;
     Map<String, String> memberNames = <String, String>{};
-    Map<int, JuzSlot> claimed = <int, JuzSlot>{};
+    List<JuzSlot> claimed = const <JuzSlot>[];
     final List<StreamSubscription<dynamic>> subs = <StreamSubscription<dynamic>>[];
 
     void emit() {
@@ -169,6 +224,11 @@ class FirestoreCirclesRepository implements CirclesRepository {
           }
           return a.name.compareTo(b.name);
         });
+      // أجزاء الجولة الحالية بس؛ جولات خلصت بتفضل محفوظة في القاعدة كتاريخ.
+      final Map<int, JuzSlot> byNumber = <int, JuzSlot>{
+        for (final JuzSlot slot in claimed)
+          if (slot.round == round) slot.number: slot,
+      };
       controller.add(CircleSnapshot(
         Circle(
           id: circleId,
@@ -176,10 +236,12 @@ class FirestoreCirclesRepository implements CirclesRepository {
           createdBy: createdBy,
           memberCount: members.length,
           members: members,
+          khatmaCount: khatmas,
+          round: round,
+          visibility: visibility,
           slots: List<JuzSlot>.generate(kTotalJuz, (int index) {
             final int number = index + 1;
-            return claimed[number] ??
-                JuzSlot(number: number, state: JuzState.available);
+            return byNumber[number] ?? JuzSlot(number: number, state: JuzState.available, round: round);
           }, growable: false),
         ),
         fromCache: fromCache,
@@ -194,6 +256,9 @@ class FirestoreCirclesRepository implements CirclesRepository {
         if (data != null) {
           name = (data['name'] as String?) ?? '';
           createdBy = (data['createdBy'] as String?) ?? '';
+          round = _round(data);
+          khatmas = _int(data['khatmaCount']);
+          visibility = CircleVisibility.fromStored(data['visibility']);
         }
         emit();
       },
@@ -221,11 +286,10 @@ class FirestoreCirclesRepository implements CirclesRepository {
 
     subs.add(circleRef.collection('juz').snapshots().listen(
       (QuerySnapshot<Map<String, dynamic>> snap) {
-        claimed = <int, JuzSlot>{
+        claimed = <JuzSlot>[
           for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs)
-            if (int.tryParse(doc.id) != null)
-              int.parse(doc.id): _slotFromDoc(int.parse(doc.id), doc.data()),
-        };
+            if (int.tryParse(doc.id.split('-').last) != null) _slotFromDoc(doc.id, doc.data()),
+        ];
         if (snap.metadata.isFromCache) {
           fromCache = true;
         }
@@ -250,25 +314,96 @@ class FirestoreCirclesRepository implements CirclesRepository {
   @override
   Stream<List<CircleSummary>> watchMyCircles() async* {
     final String uid = await ensureSignedIn();
-    yield* _db
+    final StreamController<List<CircleSummary>> out = StreamController<List<CircleSummary>>();
+    final Map<String, StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>> subs =
+        <String, StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>>{};
+    final Map<String, CircleSummary> byId = <String, CircleSummary>{};
+
+    void emit() {
+      if (out.isClosed) {
+        return;
+      }
+      final List<CircleSummary> list = byId.values.toList()
+        ..sort((CircleSummary a, CircleSummary b) => a.name.compareTo(b.name));
+      out.add(list);
+    }
+
+    void watch(String circleId) {
+      subs[circleId] = _circles.doc(circleId).snapshots().listen(
+        (DocumentSnapshot<Map<String, dynamic>> doc) {
+          if (!doc.exists) {
+            byId.remove(circleId);
+            emit();
+            return;
+          }
+          byId[circleId] = _summary(circleId, doc.data() ?? <String, dynamic>{});
+          emit();
+        },
+        onError: (Object error) {
+          // حلقة واحدة مش مقروءة مش معناها إن القايمة كلها وقعت.
+          byId.remove(circleId);
+          emit();
+        },
+      );
+    }
+
+    final StreamSubscription<QuerySnapshot<Map<String, dynamic>>> indexSub = _db
         .collection('users')
         .doc(uid)
         .collection('circles')
         .snapshots()
-        .map((QuerySnapshot<Map<String, dynamic>> snap) {
-      final List<CircleSummary> list = snap.docs.map((QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-        final Map<String, dynamic> data = doc.data();
-        final int completed = (data['completed'] as num?)?.toInt() ?? 0;
-        return CircleSummary(
-          id: doc.id,
-          name: (data['name'] as String?) ?? '',
-          completed: completed,
-          isComplete: completed >= kTotalJuz,
-        );
-      }).toList()
-        ..sort((CircleSummary a, CircleSummary b) => a.name.compareTo(b.name));
-      return list;
-    });
+        .listen(
+      (QuerySnapshot<Map<String, dynamic>> snap) {
+        final Set<String> ids =
+            snap.docs.map((QueryDocumentSnapshot<Map<String, dynamic>> doc) => doc.id).toSet();
+        for (final String gone in subs.keys.where((String id) => !ids.contains(id)).toList()) {
+          subs.remove(gone)?.cancel();
+          byId.remove(gone);
+        }
+        for (final String id in ids) {
+          if (!subs.containsKey(id)) {
+            watch(id);
+          }
+        }
+        emit();
+      },
+      onError: (Object error) {
+        if (!out.isClosed) {
+          out.addError(error);
+        }
+      },
+    );
+
+    out.onCancel = () async {
+      await indexSub.cancel();
+      for (final StreamSubscription<DocumentSnapshot<Map<String, dynamic>>> sub
+          in subs.values.toList()) {
+        await sub.cancel();
+      }
+    };
+
+    yield* out.stream;
+  }
+
+  @override
+  Stream<List<CircleSummary>> watchOpenCircles() {
+    return _db.collection('publicCircles').snapshots().map(
+      (QuerySnapshot<Map<String, dynamic>> snap) {
+        final List<CircleSummary> list = snap.docs
+            .map((QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+              final Map<String, dynamic> data = doc.data();
+              return CircleSummary(
+                id: doc.id,
+                name: (data['name'] as String?) ?? '',
+                completed: _int(data['done']),
+                khatmaCount: _int(data['khatmaCount']),
+              );
+            })
+            .toList()
+          ..sort((CircleSummary a, CircleSummary b) => a.name.compareTo(b.name));
+        return list;
+      },
+    );
   }
 
   @override
@@ -278,18 +413,33 @@ class FirestoreCirclesRepository implements CirclesRepository {
     required String displayName,
   }) async {
     final String uid = await ensureSignedIn();
-    final DocumentReference<Map<String, dynamic>> ref =
-        _circles.doc(circleId).collection('juz').doc('$number');
+    final DocumentReference<Map<String, dynamic>> circleRef = _circles.doc(circleId);
     try {
       // المعاملة دي هي اللي بتمنع إن اتنين ياخدوا نفس الجزء: القارئ بيلاقي
       // المستند مش موجود، والكتابة بتفشل لو حد تاني كتبه في نفس اللحظة.
       await _db.runTransaction<void>((Transaction tx) async {
-        final DocumentSnapshot<Map<String, dynamic>> snap = await tx.get(ref);
-        if (snap.exists) {
+        final DocumentSnapshot<Map<String, dynamic>> circleSnap = await tx.get(circleRef);
+        if (!circleSnap.exists) {
+          throw CirclesException(CirclesError.notFound);
+        }
+        final int round = _round(circleSnap.data() ?? <String, dynamic>{});
+        final DocumentReference<Map<String, dynamic>> fresh =
+            circleRef.collection('juz').doc('$round-$number');
+        final DocumentSnapshot<Map<String, dynamic>> freshSnap = await tx.get(fresh);
+        if (freshSnap.exists) {
           throw CirclesException(CirclesError.alreadyClaimed);
         }
-        tx.set(ref, <String, dynamic>{
+        // الجولة الأولى فيها مستندات قديمة معرّفة بالرقم بس.
+        if (round == 1) {
+          final DocumentSnapshot<Map<String, dynamic>> legacy =
+              await tx.get(circleRef.collection('juz').doc('$number'));
+          if (legacy.exists) {
+            throw CirclesException(CirclesError.alreadyClaimed);
+          }
+        }
+        tx.set(fresh, <String, dynamic>{
           'number': number,
+          'round': round,
           'ownerUid': uid,
           'ownerName': displayName.trim(),
           'state': 'reading',
@@ -302,10 +452,10 @@ class FirestoreCirclesRepository implements CirclesRepository {
   }
 
   @override
-  Future<void> releaseJuz({required String circleId, required int number}) async {
+  Future<void> releaseJuz({required String circleId, required JuzSlot slot}) async {
     final String uid = await ensureSignedIn();
     final DocumentReference<Map<String, dynamic>> ref =
-        _circles.doc(circleId).collection('juz').doc('$number');
+        _circles.doc(circleId).collection('juz').doc(slot.id);
     try {
       await _db.runTransaction<void>((Transaction tx) async {
         final DocumentSnapshot<Map<String, dynamic>> snap = await tx.get(ref);
@@ -323,26 +473,63 @@ class FirestoreCirclesRepository implements CirclesRepository {
   }
 
   @override
-  Future<void> markJuzDone({required String circleId, required int number}) async {
+  Future<void> markJuzDone({required String circleId, required JuzSlot slot}) async {
     final String uid = await ensureSignedIn();
-    final DocumentReference<Map<String, dynamic>> ref =
-        _circles.doc(circleId).collection('juz').doc('$number');
+    final DocumentReference<Map<String, dynamic>> circleRef = _circles.doc(circleId);
+    final DocumentReference<Map<String, dynamic>> juzRef =
+        circleRef.collection('juz').doc(slot.id);
     try {
       await _db.runTransaction<void>((Transaction tx) async {
-        final DocumentSnapshot<Map<String, dynamic>> snap = await tx.get(ref);
-        if (!snap.exists) {
+        final DocumentSnapshot<Map<String, dynamic>> circleSnap = await tx.get(circleRef);
+        if (!circleSnap.exists) {
           throw CirclesException(CirclesError.notFound);
         }
-        if (snap.data()?['ownerUid'] != uid) {
+        final Map<String, dynamic> data = circleSnap.data() ?? <String, dynamic>{};
+        final int round = _round(data);
+        final int done = _int(data['doneCount']);
+        final int khatmas = _int(data['khatmaCount']);
+        final bool isPublic = data['visibility'] == 'public';
+
+        final DocumentSnapshot<Map<String, dynamic>> juzSnap = await tx.get(juzRef);
+        if (!juzSnap.exists) {
+          throw CirclesException(CirclesError.notFound);
+        }
+        final Map<String, dynamic> juz = juzSnap.data() ?? <String, dynamic>{};
+        if (juz['ownerUid'] != uid) {
           throw CirclesException(CirclesError.notOwner);
         }
-        if (snap.data()?['state'] == 'done') {
+        if (juz['state'] == 'done') {
           return;
         }
-        tx.update(ref, <String, dynamic>{
-          'state': 'done',
-          'doneAt': FieldValue.serverTimestamp(),
-        });
+
+        tx.update(juzRef, <String, dynamic>{'state': 'done', 'doneAt': FieldValue.serverTimestamp()});
+
+        if (done + 1 >= kTotalJuz) {
+          // الختمة كملت فعلاً: العدد بيزيد واحد، والجولة الجديدة بتبدأ من صفر
+          // في نفس العملية، فمستحيل العدد يزيد من غير ٣٠ جزء مكتملين.
+          tx.update(circleRef, <String, dynamic>{
+            'doneCount': 0,
+            'round': round + 1,
+            'khatmaCount': khatmas + 1,
+            'lastJuz': juzRef.id,
+          });
+          if (isPublic) {
+            tx.set(
+              _openRef(circleId),
+              <String, dynamic>{'done': 0, 'round': round + 1, 'khatmaCount': khatmas + 1},
+              SetOptions(merge: true),
+            );
+          }
+        } else {
+          tx.update(circleRef, <String, dynamic>{'doneCount': done + 1, 'lastJuz': juzRef.id});
+          if (isPublic) {
+            tx.set(
+              _openRef(circleId),
+              <String, dynamic>{'done': done + 1},
+              SetOptions(merge: true),
+            );
+          }
+        }
       });
     } on FirebaseException catch (error) {
       throw _mapError(error);
@@ -368,12 +555,36 @@ class FirestoreCirclesRepository implements CirclesRepository {
   }
 
   @override
-  Future<Circle> startNewCircle({
-    required String previousCircleId,
-    required String displayName,
-  }) async {
-    final Circle previous = await _readCircle(previousCircleId, await ensureSignedIn());
-    return createCircle(name: previous.name, displayName: displayName);
+  Future<void> setVisibility({required String circleId, required bool isPublic}) async {
+    final String uid = await ensureSignedIn();
+    final DocumentReference<Map<String, dynamic>> circleRef = _circles.doc(circleId);
+    try {
+      await _db.runTransaction<void>((Transaction tx) async {
+        final DocumentSnapshot<Map<String, dynamic>> snap = await tx.get(circleRef);
+        if (!snap.exists) {
+          throw CirclesException(CirclesError.notFound);
+        }
+        final Map<String, dynamic> data = snap.data() ?? <String, dynamic>{};
+        if (data['createdBy'] != uid) {
+          throw CirclesException(CirclesError.notOwner);
+        }
+        tx.update(circleRef, <String, dynamic>{'visibility': isPublic ? 'public' : 'private'});
+        if (isPublic) {
+          tx.set(_openRef(circleId), <String, dynamic>{
+            'circleId': circleId,
+            'name': (data['name'] as String?) ?? '',
+            'visibility': 'public',
+            'round': _round(data),
+            'done': _int(data['doneCount']),
+            'khatmaCount': _int(data['khatmaCount']),
+          });
+        } else {
+          tx.delete(_openRef(circleId));
+        }
+      });
+    } on FirebaseException catch (error) {
+      throw _mapError(error);
+    }
   }
 
   @override
@@ -434,6 +645,9 @@ class FirestoreCirclesRepository implements CirclesRepository {
         await _db.collection('inviteCodes').doc(code).delete();
       }
 
+      // مستند الظهور بيتشال قبل الحلقة، لأن القواعد بتتحقق إن الحلقة لسه موجودة.
+      await _openRef(circleId).delete();
+
       await circleRef.delete();
     } on FirebaseException catch (error) {
       throw _mapError(error);
@@ -466,7 +680,7 @@ class FirestoreCirclesRepository implements CirclesRepository {
   /// بترجع الأجزاء اللي الشخص ده حجزها ولسه ما خلصهاش.
   ///
   /// القرار: الجزء اللي «قيد القراءة» بيرجع متاح لحد تاني، عشان الختمة تقدر
-  /// تخلص. الجزء اللي «مكتمل» بيفضل محسوب باسم صاحبه، لأن قراءته حصلت فعلاً
+  /// تخلص. الجزء اللي «مكتمل» بيفضل محسوب باسم صاحبه، لأن قرايته حصلت فعلاً
   /// ومش من العدل نشيلها من التقدّم. اللي بيمشي هو حق الحجز، مش القراءة.
   Future<void> _releaseUnfinished(
     DocumentReference<Map<String, dynamic>> circleRef,
@@ -512,42 +726,65 @@ class FirestoreCirclesRepository implements CirclesRepository {
     );
   }
 
-  Future<Circle> _readCircle(String circleId, String uid) async {
+  Future<Circle> _readCircle(String circleId) async {
     final DocumentReference<Map<String, dynamic>> circleRef = _circles.doc(circleId);
     final DocumentSnapshot<Map<String, dynamic>> circleDoc = await circleRef.get();
     if (!circleDoc.exists) {
       throw CirclesException(CirclesError.notFound);
     }
+    final Map<String, dynamic> data = circleDoc.data() ?? <String, dynamic>{};
+    final int round = _round(data);
     final QuerySnapshot<Map<String, dynamic>> juz = await circleRef.collection('juz').get();
     final QuerySnapshot<Map<String, dynamic>> members = await circleRef.collection('members').get();
-    final Map<int, JuzSlot> claimed = <int, JuzSlot>{
-      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in juz.docs)
-        if (int.tryParse(doc.id) != null)
-          int.parse(doc.id): _slotFromDoc(int.parse(doc.id), doc.data()),
-    };
+    final Map<int, JuzSlot> current = <int, JuzSlot>{};
+    for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in juz.docs) {
+      if (int.tryParse(doc.id.split('-').last) == null) {
+        continue;
+      }
+      final JuzSlot slot = _slotFromDoc(doc.id, doc.data());
+      if (slot.round == round) {
+        current[slot.number] = slot;
+      }
+    }
     return Circle(
       id: circleId,
-      name: (circleDoc.data()?['name'] as String?) ?? '',
-      createdBy: (circleDoc.data()?['createdBy'] as String?) ?? '',
+      name: (data['name'] as String?) ?? '',
+      createdBy: (data['createdBy'] as String?) ?? '',
       memberCount: members.docs.length,
       members: <CircleMember>[
         for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in members.docs)
           CircleMember(
             uid: doc.id,
             name: (doc.data()['name'] as String?) ?? '',
-            isOwner: doc.id == (circleDoc.data()?['createdBy'] as String?),
+            isOwner: doc.id == (data['createdBy'] as String?),
           ),
       ],
+      khatmaCount: _int(data['khatmaCount']),
+      round: round,
+      visibility: CircleVisibility.fromStored(data['visibility']),
       slots: List<JuzSlot>.generate(
         kTotalJuz,
-        (int index) => claimed[index + 1] ??
-            JuzSlot(number: index + 1, state: JuzState.available),
+        (int index) => current[index + 1] ??
+            JuzSlot(number: index + 1, state: JuzState.available, round: round),
         growable: false,
       ),
     );
   }
 
-  JuzSlot _slotFromDoc(int number, Map<String, dynamic> data) {
+  CircleSummary _summary(String id, Map<String, dynamic> data) => CircleSummary(
+        id: id,
+        name: (data['name'] as String?) ?? '',
+        completed: _int(data['doneCount']),
+        khatmaCount: _int(data['khatmaCount']),
+      );
+
+  JuzSlot _slotFromDoc(String docId, Map<String, dynamic> data) {
+    final Object? rawNumber = data['number'];
+    final int number = rawNumber is num
+        ? rawNumber.toInt()
+        : (int.tryParse(docId.split('-').last) ?? 0);
+    final Object? rawRound = data['round'];
+    final int round = rawRound is num ? rawRound.toInt() : _roundOfId(docId);
     final String state = (data['state'] as String?) ?? 'reading';
     return JuzSlot(
       number: number,
@@ -558,8 +795,25 @@ class FirestoreCirclesRepository implements CirclesRepository {
       },
       ownerUid: data['ownerUid'] as String?,
       ownerName: data['ownerName'] as String?,
+      docId: docId,
+      round: round,
     );
   }
+
+  int _roundOfId(String docId) {
+    final int dash = docId.indexOf('-');
+    if (dash <= 0) {
+      return 1;
+    }
+    return int.tryParse(docId.substring(0, dash)) ?? 1;
+  }
+
+  int _round(Map<String, dynamic> data) {
+    final Object? value = data['round'];
+    return value is num ? value.toInt() : 1;
+  }
+
+  int _int(Object? value) => value is num ? value.toInt() : 0;
 
   CirclesException _mapError(FirebaseException error) {
     final String code = error.code;
@@ -604,16 +858,30 @@ class UnavailableCirclesRepository implements CirclesRepository {
   Future<void> setDisplayName(String name) async {}
 
   @override
-  Future<Circle> createCircle({required String name, required String displayName}) async => _offline();
+  Future<Circle> createCircle({
+    required String name,
+    required String displayName,
+    bool isPublic = false,
+  }) async =>
+      _offline();
 
   @override
   Future<Circle> joinByCode({required String code, required String displayName}) async => _offline();
 
   @override
+  Future<Circle> joinPublic({required String circleId, required String displayName}) async =>
+      _offline();
+
+  @override
   Stream<CircleSnapshot> watchCircle(String circleId) => const Stream<CircleSnapshot>.empty();
 
   @override
-  Stream<List<CircleSummary>> watchMyCircles() => Stream<List<CircleSummary>>.value(const <CircleSummary>[]);
+  Stream<List<CircleSummary>> watchMyCircles() =>
+      Stream<List<CircleSummary>>.value(const <CircleSummary>[]);
+
+  @override
+  Stream<List<CircleSummary>> watchOpenCircles() =>
+      Stream<List<CircleSummary>>.value(const <CircleSummary>[]);
 
   @override
   Future<void> claimJuz({
@@ -624,20 +892,16 @@ class UnavailableCirclesRepository implements CirclesRepository {
       _offline();
 
   @override
-  Future<void> releaseJuz({required String circleId, required int number}) async => _offline();
+  Future<void> releaseJuz({required String circleId, required JuzSlot slot}) async => _offline();
 
   @override
-  Future<void> markJuzDone({required String circleId, required int number}) async => _offline();
+  Future<void> markJuzDone({required String circleId, required JuzSlot slot}) async => _offline();
 
   @override
   Future<String?> inviteCode(String circleId) async => null;
 
   @override
-  Future<Circle> startNewCircle({
-    required String previousCircleId,
-    required String displayName,
-  }) async =>
-      _offline();
+  Future<void> setVisibility({required String circleId, required bool isPublic}) async => _offline();
 
   @override
   Future<void> leaveCircle(String circleId) async => _offline();

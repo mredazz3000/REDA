@@ -31,7 +31,7 @@ void main() {
   testWidgets('مفيش أرقام لاتينية في أي قسم', (WidgetTester tester) async {
     await pumpReda(tester);
 
-    for (final String label in <String>['الرئيسية', 'القرآن', 'الأذكار', 'الحلقات', 'المزيد']) {
+    for (final String label in <String>['الرئيسية', 'القرآن', 'الأذكار', 'خاتمة قرآن', 'المزيد']) {
       await tapTab(tester, label);
       expectNoLatinDigits(tester, label);
     }

@@ -55,23 +55,14 @@ void main() {
       expect(circle.progressPercent, 100);
     });
 
-    test('ختمة جديدة بعد الختمة القديمة بتبدأ من الأول وبنفس الاسم', () {
-      final Circle old = Circle(
-        id: 'c1',
-        name: 'ختمة رمضان',
-        createdBy: 'u',
-        slots: List<JuzSlot>.generate(
-          kTotalJuz,
-          (int i) => JuzSlot(number: i + 1, state: JuzState.done),
-        ),
-      );
+    test('السطر بيعرض عدد الختمات الكاملة مع تقدّم الجولة', () {
+      const CircleSummary summary =
+          CircleSummary(id: 'c1', name: 'ختمة رمضان', completed: 7, khatmaCount: 3);
 
-      final Circle fresh = old.restart('c2');
-
-      expect(fresh.id, 'c2');
-      expect(fresh.name, 'ختمة رمضان');
-      expect(fresh.available, 30);
-      expect(fresh.isComplete, isFalse);
+      expect(summary.khatmaCount, 3);
+      expect(summary.completed, 7);
+      expect(summary.isComplete, isFalse);
+      expect(summary.progressPercent, 23);
     });
 
     test('الجزء بيتجاب برقمه', () {
@@ -174,7 +165,10 @@ void main() {
       await repo.createCircle(name: 'ختمة', displayName: 'محمد');
       await repo.claimJuz(circleId: 'circle-1', number: 4, displayName: 'محمد');
 
-      await repo.releaseJuz(circleId: 'circle-1', number: 4);
+      await repo.releaseJuz(
+        circleId: 'circle-1',
+        slot: const JuzSlot(number: 4, state: JuzState.reading),
+      );
 
       expect(repo.claims['circle-1']!.containsKey(4), isFalse);
       // وممكن حد يحجزه تاني بعد كده.
@@ -193,7 +187,8 @@ void main() {
       );
 
       await expectLater(
-        () => repo.releaseJuz(circleId: 'circle-1', number: 9),
+        () => repo.releaseJuz(
+            circleId: 'circle-1', slot: const JuzSlot(number: 9, state: JuzState.reading)),
         throwsA(isA<CirclesException>()
             .having((CirclesException e) => e.error, 'error', CirclesError.notOwner)),
       );
@@ -217,7 +212,10 @@ void main() {
       await repo.createCircle(name: 'ختمة', displayName: 'محمد');
       await repo.claimJuz(circleId: 'circle-1', number: 2, displayName: 'محمد');
 
-      await repo.markJuzDone(circleId: 'circle-1', number: 2);
+      await repo.markJuzDone(
+        circleId: 'circle-1',
+        slot: const JuzSlot(number: 2, state: JuzState.reading),
+      );
 
       expect(repo.claims['circle-1']![2]!.state, JuzState.done);
     });

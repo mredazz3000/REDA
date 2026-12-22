@@ -16,7 +16,7 @@ void main() {
     await pumpReda(tester);
 
     expect(find.byType(RedaNavBar), findsOneWidget);
-    for (final String label in <String>['الرئيسية', 'القرآن', 'الأذكار', 'الحلقات', 'المزيد']) {
+    for (final String label in <String>['الرئيسية', 'القرآن', 'الأذكار', 'خاتمة قرآن', 'المزيد']) {
       expect(
         find.descendant(of: find.byType(RedaNavBar), matching: find.text(label)),
         findsOneWidget,
@@ -39,7 +39,7 @@ void main() {
     expect(stackIndex(tester), 2);
     expect(find.byType(AdhkarScreen), findsOneWidget);
 
-    await tapTab(tester, 'الحلقات');
+    await tapTab(tester, 'خاتمة قرآن');
     expect(stackIndex(tester), 3);
     expect(find.byType(CirclesScreen), findsOneWidget);
 

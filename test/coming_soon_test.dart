@@ -123,12 +123,12 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpReda(tester);
-    await tapTab(tester, 'الحلقات');
+    await tapTab(tester, 'خاتمة قرآن');
 
     expect(find.byType(CirclesScreen), findsOneWidget);
 
     // الشاشة حقيقية وبأقسامها، مش بانر معاينة.
-    expect(find.text('حلقاتي'), findsOneWidget);
+    expect(find.text('ختماتي'), findsOneWidget);
 
     // في الاختبار مفيش Firebase متاح، فالشاشة بتقول «مفيش اتصال» بدل ما تدّعي
     // إن فيه حلقات أو تقدّم. مفيش أسماء ولا أجزاء وهمية.

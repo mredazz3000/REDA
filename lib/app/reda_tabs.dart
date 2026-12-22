@@ -3,7 +3,7 @@ enum RedaTab {
   home('الرئيسية'),
   quran('القرآن'),
   adhkar('الأذكار'),
-  circles('الحلقات'),
+  circles('خاتمة قرآن'),
   more('المزيد');
 
   const RedaTab(this.label);

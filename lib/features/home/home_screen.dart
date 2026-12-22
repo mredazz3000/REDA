@@ -119,7 +119,7 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 12),
               const Text(
                 'الحساب والمزامنة بين الأجهزة في خطة المرحلة الجاية، وهتيجي مع نظام '
-                'الحلقات الآمن.',
+                'الختمات الآمن.',
                 style: TextStyle(color: RedaColors.muted, fontSize: 13, height: 1.9),
               ),
               const SizedBox(height: 18),
@@ -577,7 +577,7 @@ class _QuickLinks extends StatelessWidget {
         <({IconData icon, String label, RedaTab tab})>[
       (icon: Icons.menu_book_rounded, label: 'القرآن', tab: RedaTab.quran),
       (icon: Icons.auto_stories_rounded, label: 'الأذكار', tab: RedaTab.adhkar),
-      (icon: Icons.groups_rounded, label: 'حلقات رضا', tab: RedaTab.circles),
+      (icon: Icons.groups_rounded, label: 'خاتمة قرآن', tab: RedaTab.circles),
     ];
     return Row(
       children: <Widget>[

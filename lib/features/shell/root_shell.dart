@@ -64,7 +64,7 @@ class RedaNavBar extends StatelessWidget {
     (icon: Icons.home_rounded, label: 'الرئيسية'),
     (icon: Icons.menu_book_rounded, label: 'القرآن'),
     (icon: Icons.auto_stories_rounded, label: 'الأذكار'),
-    (icon: Icons.groups_rounded, label: 'الحلقات'),
+    (icon: Icons.groups_rounded, label: 'خاتمة قرآن'),
     (icon: Icons.grid_view_rounded, label: 'المزيد'),
   ];
 

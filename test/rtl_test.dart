@@ -17,7 +17,7 @@ void main() {
   testWidgets('كل قسم بيحافظ على الاتجاه العربي', (WidgetTester tester) async {
     await pumpReda(tester);
 
-    for (final String label in <String>['القرآن', 'الأذكار', 'الحلقات', 'المزيد']) {
+    for (final String label in <String>['القرآن', 'الأذكار', 'خاتمة قرآن', 'المزيد']) {
       await tapTab(tester, label);
       final BuildContext context = tester.element(find.byType(Scaffold).first);
       expect(

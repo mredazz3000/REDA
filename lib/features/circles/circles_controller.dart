@@ -36,12 +36,15 @@ class CirclesController extends ChangeNotifier {
   String _displayName = '';
   String _uid = '';
   List<CircleSummary> _myCircles = const <CircleSummary>[];
+  List<CircleSummary> _openCircles = const <CircleSummary>[];
+  bool _openFailed = false;
   Circle? _circle;
   bool _circleFromCache = false;
   bool _busy = false;
   int? _busyJuz;
   StreamSubscription<CircleSnapshot>? _circleSub;
   StreamSubscription<List<CircleSummary>>? _listSub;
+  StreamSubscription<List<CircleSummary>>? _openSub;
   bool _initialised = false;
   bool _disposed = false;
 
@@ -50,6 +53,13 @@ class CirclesController extends ChangeNotifier {
   String get displayName => _displayName;
   String get uid => _uid;
   List<CircleSummary> get myCircles => List<CircleSummary>.unmodifiable(_myCircles);
+
+  /// الختمات العامة اللي أي حد يقدر يلاقيها وينضم ليها.
+  List<CircleSummary> get openCircles => List<CircleSummary>.unmodifiable(_openCircles);
+
+  /// هل قايمة الختمات المفتوحة محتاجة نت ومش جاية؟
+  bool get openFailed => _openFailed;
+
   Circle? get circle => _circle;
   bool get circleFromCache => _circleFromCache;
   bool get busy => _busy;
@@ -66,7 +76,7 @@ class CirclesController extends ChangeNotifier {
     }
   }
 
-  /// بيجهّز كل حاجة: تسجيل مجهول، اسم العرض، وقائمة الحلقات.
+  /// بيجهّز كل حاجة: تسجيل مجهول، اسم العرض، وقايمة الختمات.
   Future<void> init() async {
     if (_initialised) {
       return;
@@ -86,6 +96,22 @@ class CirclesController extends ChangeNotifier {
           }
         },
         onError: (Object error) => _fail(error),
+      );
+      _openSub = _repository.watchOpenCircles().listen(
+        (List<CircleSummary> list) {
+          _openCircles = list;
+          _openFailed = false;
+          if (!_disposed) {
+            notifyListeners();
+          }
+        },
+        onError: (Object error) {
+          // قايمة الختمات المفتوحة زيادة، ومش لازم توقّف الشاشة لوحدها فشلت.
+          _openFailed = true;
+          if (!_disposed) {
+            notifyListeners();
+          }
+        },
       );
       _set(CirclesStatus.ready);
     } catch (error) {
@@ -126,11 +152,11 @@ class CirclesController extends ChangeNotifier {
     }
   }
 
-  /// بينشئ حلقة. بيرجع الحلقة الجديدة لو نجحت، وnull لو فشلت.
-  Future<Circle?> createCircle(String name) async {
+  /// بينشئ ختمة. بيرجع الختمة الجديدة لو نجحت، وnull لو فشلت.
+  Future<Circle?> createCircle(String name, {bool isPublic = false}) async {
     final String trimmed = name.trim();
     if (trimmed.length < 2) {
-      _set(CirclesStatus.error, message: 'اسم الحلقة لازم يبقى حرفين على الأقل.');
+      _set(CirclesStatus.error, message: 'اسم الختمة لازم يبقى حرفين على الأقل.');
       return null;
     }
     if (!hasDisplayName) {
@@ -145,6 +171,7 @@ class CirclesController extends ChangeNotifier {
       final Circle created = await _repository.createCircle(
         name: trimmed,
         displayName: _displayName,
+        isPublic: isPublic,
       );
       _errorMessage = '';
       _status = CirclesStatus.ready;
@@ -173,6 +200,35 @@ class CirclesController extends ChangeNotifier {
     try {
       final Circle joined = await _repository.joinByCode(
         code: code,
+        displayName: _displayName,
+      );
+      _errorMessage = '';
+      _status = CirclesStatus.ready;
+      return joined;
+    } catch (error) {
+      _fail(error);
+      return null;
+    } finally {
+      _busy = false;
+      if (!_disposed) {
+        notifyListeners();
+      }
+    }
+  }
+
+  /// بينضم لختمة عامة من غير كود.
+  Future<Circle?> joinPublic(String circleId) async {
+    if (!hasDisplayName) {
+      _set(CirclesStatus.error, message: 'اكتب اسمك الأول عشان الناس تعرف مين بيقرأ.');
+      return null;
+    }
+    _busy = true;
+    if (!_disposed) {
+      notifyListeners();
+    }
+    try {
+      final Circle joined = await _repository.joinPublic(
+        circleId: circleId,
         displayName: _displayName,
       );
       _errorMessage = '';
@@ -236,13 +292,13 @@ class CirclesController extends ChangeNotifier {
       });
 
   /// بيفك حجز جزء.
-  Future<bool> release(int number) => _juzAction(number, () async {
-        await _repository.releaseJuz(circleId: _circle!.id, number: number);
+  Future<bool> release(JuzSlot slot) => _juzAction(slot.number, () async {
+        await _repository.releaseJuz(circleId: _circle!.id, slot: slot);
       });
 
   /// بيعلّم الجزء كمكتمل.
-  Future<bool> markDone(int number) => _juzAction(number, () async {
-        await _repository.markJuzDone(circleId: _circle!.id, number: number);
+  Future<bool> markDone(JuzSlot slot) => _juzAction(slot.number, () async {
+        await _repository.markJuzDone(circleId: _circle!.id, slot: slot);
       });
 
   Future<bool> _juzAction(int number, Future<void> Function() action) async {
@@ -279,6 +335,12 @@ class CirclesController extends ChangeNotifier {
 
   /// هل المستخدم الحالي صاحب الحلقة المفتوحة؟
   bool get isOwner => _circle?.isOwner(_uid) ?? false;
+
+  /// صاحب الحلقة بيحوّلها عامة أو خاصة.
+  Future<bool> setVisibility(bool isPublic) => _membershipAction(
+        (String circleId) => _repository.setVisibility(circleId: circleId, isPublic: isPublic),
+        closeAfterwards: false,
+      );
 
   /// خروج من الحلقة المفتوحة.
   Future<bool> leaveCircle() => _membershipAction(
@@ -334,39 +396,13 @@ class CirclesController extends ChangeNotifier {
     }
   }
 
-  /// بيبدأ ختمة جديدة بعد ما الـ٣٠ جزء يخلصوا.
-  Future<Circle?> startNewCircle() async {
-    final Circle? current = _circle;
-    if (current == null) {
-      return null;
-    }
-    _busy = true;
-    if (!_disposed) {
-      notifyListeners();
-    }
-    try {
-      final Circle created = await _repository.startNewCircle(
-        previousCircleId: current.id,
-        displayName: _displayName,
-      );
-      return created;
-    } catch (error) {
-      _fail(error);
-      return null;
-    } finally {
-      _busy = false;
-      if (!_disposed) {
-        notifyListeners();
-      }
-    }
-  }
-
   /// بيوقف كل الاستماعات.
   @override
   void dispose() {
     _disposed = true;
     _circleSub?.cancel();
     _listSub?.cancel();
+    _openSub?.cancel();
     super.dispose();
   }
 }
