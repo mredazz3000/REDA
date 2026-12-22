@@ -17,20 +17,18 @@ class PrayerController extends ChangeNotifier {
   PrayerController({
     PrayerService? service,
     SettingsStore? settings,
-    QiblaPlatform? locationPlatform,
-    CurrentPrayerLocationResolver? currentLocationResolver,
+    this.locationPlatform,
+    this.currentLocationResolver,
   })  : _service = service ?? PrayerService(),
         _settings = settings,
-        _locationPlatform = locationPlatform,
-        _currentLocationResolver = currentLocationResolver,
         _selection = settings?.prayerLocation ?? PrayerLocation.cairo,
         _location = settings?.prayerLocation ?? PrayerLocation.cairo {
     _settings?.addListener(_onSettingsChanged);
   }
 
   final PrayerService _service;
-  final QiblaPlatform? _locationPlatform;
-  final CurrentPrayerLocationResolver? _currentLocationResolver;
+  final QiblaPlatform? locationPlatform;
+  final CurrentPrayerLocationResolver? currentLocationResolver;
   SettingsStore? _settings;
   QiblaController? _locationController;
 
@@ -207,9 +205,9 @@ class PrayerController extends ChangeNotifier {
   }
 
   Future<PrayerLocation> _resolveCurrentLocation() async {
-    final CurrentPrayerLocationResolver? resolver = _currentLocationResolver;
+    final CurrentPrayerLocationResolver? resolver = currentLocationResolver;
     if (resolver != null) return resolver();
-    _locationController ??= QiblaController(platform: _locationPlatform);
+    _locationController ??= QiblaController(platform: locationPlatform);
     final LocationFix fix = await _locationController!.requestCurrentLocation();
     final PrayerCityCatalogue catalogue = await PrayerCityCatalogue.load();
     final PrayerCity? nearest = catalogue.nearestCity(fix.latitude, fix.longitude);
