@@ -42,8 +42,8 @@ void main() {
     for (final String name in <String>['الفجر', 'الشروق', 'الظهر', 'العصر', 'المغرب', 'العشاء']) {
       expect(find.text(name), findsWidgets, reason: 'الوقت $name مش ظاهر');
     }
-    expect(find.text('5:00 ص'), findsOneWidget);
-    expect(find.text('6:20 ص'), findsOneWidget);
+    expect(find.text('٥:١٤ ص'), findsOneWidget);
+    expect(find.text('٦:٤٧ ص'), findsOneWidget);
     expect(find.text('مش صلاة'), findsOneWidget);
 
     await disposeReda(tester);

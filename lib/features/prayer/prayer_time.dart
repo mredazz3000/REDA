@@ -11,7 +11,7 @@ String hijriToArabic(String raw) {
   final int month = int.tryParse(parts[1]) ?? 0;
   final String year = parts[2];
   final String monthName = (month >= 1 && month <= 12) ? kHijriMonths[month - 1] : '';
-  return '$day $monthName $year هـ';
+  return '${arabicNumber(day)} $monthName ${arabicNumber(year)} هـ';
 }
 
 /// يحوّل «05:13» إلى «5:13 ص».
@@ -23,7 +23,7 @@ String to12Hour(String hhmm) {
   final String suffix = h < 12 ? 'ص' : 'م';
   int h12 = h % 12;
   if (h12 == 0) h12 = 12;
-  return '$h12:$m $suffix';
+  return '${arabicNumber(h12)}:${arabicNumber(m)} $suffix';
 }
 
 /// يحوّل «05:13» إلى دقايق من بداية اليوم.
@@ -91,9 +91,9 @@ String countdownText(int minutesLeft) {
   final int total = minutesLeft < 0 ? 0 : minutesLeft;
   final int h = total ~/ 60;
   final int m = total % 60;
-  if (h == 0) return 'باقي $m دقيقة';
-  if (m == 0) return 'باقي $h ساعة';
-  return 'باقي $h ساعة و$m دقيقة';
+  if (h == 0) return 'باقي ${arabicNumber(m)} دقيقة';
+  if (m == 0) return 'باقي ${arabicNumber(h)} ساعة';
+  return 'باقي ${arabicNumber(h)} ساعة و${arabicNumber(m)} دقيقة';
 }
 
 /// أيقونة كل وقت صلاة.

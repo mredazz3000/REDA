@@ -6,6 +6,7 @@ import '../../app/widgets/feature_info_screen.dart';
 import '../../app/widgets/feature_state.dart';
 import '../../app/widgets/reda_card.dart';
 import '../../app/widgets/reda_page.dart';
+import '../../quran/quran_models.dart' show arabicNumber;
 import 'circle_models.dart';
 
 /// حلقات رضا: الواجهة جاهزة، والتفاعل الحقيقي مستني نظام مزامنة آمن.
@@ -65,8 +66,12 @@ class _CirclesScreenState extends State<CirclesScreen> {
           ),
           const SizedBox(height: 18),
           const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Icon(Icons.visibility_rounded, size: 14, color: RedaColors.goldDeep),
+              Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(Icons.visibility_rounded, size: 14, color: RedaColors.goldDeep),
+              ),
               SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -225,7 +230,7 @@ class _JuzGrid extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
               Text(
-                'الجزء ${slot.number}',
+                'الجزء ${arabicNumber(slot.number)}',
                 style: const TextStyle(
                   color: RedaColors.ink,
                   fontSize: 12,

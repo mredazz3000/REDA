@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/reda_theme.dart';
 import '../../app/widgets/reda_card.dart';
 import '../../app/widgets/reda_page.dart';
+import '../../quran/quran_models.dart' show arabicNumber;
 import 'adhkar_data.dart';
 import 'adhkar_store.dart';
 
@@ -95,7 +96,7 @@ class _AdhkarScreenState extends State<AdhkarScreen> {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    '${store.doneCount(kAdhkar[index])}/${kAdhkar[index].items.length}',
+                                    '${arabicNumber(store.doneCount(kAdhkar[index]))}/${arabicNumber(kAdhkar[index].items.length)}',
                                     style: TextStyle(
                                       color: selected
                                           ? RedaColors.ink.withValues(alpha: 0.8)
@@ -226,7 +227,7 @@ class _DhikrCard extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Text(
-                '$count / ${dhikr.target}',
+                '${arabicNumber(count)} / ${arabicNumber(dhikr.target)}',
                 style: const TextStyle(
                   color: RedaColors.muted,
                   fontSize: 11.5,

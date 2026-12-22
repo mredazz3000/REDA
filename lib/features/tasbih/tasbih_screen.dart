@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/theme/reda_theme.dart';
 import '../../app/widgets/reda_page.dart';
+import '../../quran/quran_models.dart' show arabicNumber;
 
 /// السبحة الإلكترونية: عدّاد بيتحفظ على الجهاز، بأهداف ٣٣ و٩٩ و١٠٠ وبدون حد.
 class TasbihScreen extends StatefulWidget {
@@ -113,7 +114,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: <Widget>[
                           Text(
-                            '$_count',
+                            arabicNumber(_count),
                             style: TextStyle(
                               color: _done ? RedaColors.success : RedaColors.ink,
                               fontSize: 68,
@@ -123,7 +124,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            _target == 0 ? 'بدون حد' : 'من $_target',
+                            _target == 0 ? 'بدون حد' : 'من ${arabicNumber(_target)}',
                             style: const TextStyle(color: RedaColors.muted, fontSize: 13),
                           ),
                           const SizedBox(height: 12),
@@ -162,7 +163,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
                                 ),
                               ),
                               child: Text(
-                                target == 0 ? '∞' : '$target',
+                                target == 0 ? '∞' : arabicNumber(target),
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: _target == target ? RedaColors.gold : RedaColors.muted,

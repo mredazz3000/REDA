@@ -11,12 +11,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// مواقيت ثابتة للاختبارات.
 const Map<String, String> kTestTimings = <String, String>{
-  'Fajr': '05:00',
-  'Sunrise': '06:20',
-  'Dhuhr': '11:53',
-  'Asr': '15:11',
-  'Maghrib': '16:59',
-  'Isha': '18:25',
+  'Fajr': '05:14',
+  'Sunrise': '06:47',
+  'Dhuhr': '11:54',
+  'Asr': '14:41',
+  'Maghrib': '17:00',
+  'Isha': '18:23',
 };
 
 /// رد ناجح من الخادم بنفس شكل Aladhan.

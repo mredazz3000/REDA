@@ -54,7 +54,7 @@ void main() {
     // الضغط بيزوّد العداد فعلاً.
     await tester.tap(find.text('اضغط'));
     await tester.pump();
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('١'), findsOneWidget);
 
     await disposeReda(tester);
   });
@@ -70,8 +70,8 @@ void main() {
     expect(find.text('مفيش حلقات حقيقية لسه'), findsOneWidget);
 
     // ٣٠ جزء في المعاينة، كلهم «متاح» بدون أسماء.
-    expect(find.text('الجزء 1'), findsOneWidget);
-    expect(find.text('الجزء 30'), findsOneWidget);
+    expect(find.text('الجزء ١'), findsOneWidget);
+    expect(find.text('الجزء ٣٠'), findsOneWidget);
 
     // زر الإنشاء بيفتح شرح، مش بينشئ حلقة وهمية.
     await tester.dragUntilVisible(

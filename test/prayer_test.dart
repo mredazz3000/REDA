@@ -12,7 +12,7 @@ void main() {
       expect(next, isNotNull);
       expect(next!.key, 'Dhuhr');
       expect(next.name, 'الظهر');
-      expect(next.time, '11:53');
+      expect(next.time, '11:54');
     });
 
     test('بعد الفجر بشوية، الجاية الظهر مش الشروق', () {
@@ -24,18 +24,18 @@ void main() {
     test('قبل الفجر، الجاية هي الفجر', () {
       final NextPrayer? next = nextPrayer(kTestTimings, nowMinutes: 4 * 60);
       expect(next!.key, 'Fajr');
-      expect(next.minutesLeft, 60);
+      expect(next.minutesLeft, 74);
     });
 
     test('بعد العشاء، بيلف على فجر بكرة', () {
       final NextPrayer? next = nextPrayer(kTestTimings, nowMinutes: 23 * 60);
       expect(next!.key, 'Fajr');
-      // من ١١ بالليل لفجر ٥ الصبح = ٦ ساعات.
-      expect(next.minutesLeft, 6 * 60);
+      // من ١١ بالليل لفجر ٥:١٤ الصبح.
+      expect(next.minutesLeft, 374);
     });
 
     test('بالظبط في وقت الصلاة، بينتقل للي بعدها', () {
-      final NextPrayer? next = nextPrayer(kTestTimings, nowMinutes: toMinutes('11:53').toDouble());
+      final NextPrayer? next = nextPrayer(kTestTimings, nowMinutes: toMinutes('11:54').toDouble());
       expect(next!.key, 'Asr');
     });
 
@@ -57,10 +57,10 @@ void main() {
 
   group('تنسيق الأوقات', () {
     test('١٢ ساعة', () {
-      expect(to12Hour('05:13'), '5:13 ص');
-      expect(to12Hour('16:59'), '4:59 م');
-      expect(to12Hour('12:00'), '12:00 م');
-      expect(to12Hour('00:05'), '12:05 ص');
+      expect(to12Hour('05:13'), '٥:١٣ ص');
+      expect(to12Hour('16:59'), '٤:٥٩ م');
+      expect(to12Hour('12:00'), '١٢:٠٠ م');
+      expect(to12Hour('00:05'), '١٢:٠٥ ص');
     });
 
     test('الدقايق', () {
@@ -69,8 +69,8 @@ void main() {
     });
 
     test('التاريخ الهجري', () {
-      expect(hijriToArabic('11-07-1448'), '11 رجب 1448 هـ');
-      expect(hijriToArabic('01-09-1447'), '1 رمضان 1447 هـ');
+      expect(hijriToArabic('11-07-1448'), '١١ رجب ١٤٤٨ هـ');
+      expect(hijriToArabic('01-09-1447'), '١ رمضان ١٤٤٧ هـ');
       expect(hijriToArabic('نص غير متوقع'), 'نص غير متوقع');
     });
 
@@ -80,10 +80,10 @@ void main() {
     });
 
     test('نص العد التنازلي', () {
-      expect(countdownText(0), 'باقي 0 دقيقة');
-      expect(countdownText(45), 'باقي 45 دقيقة');
-      expect(countdownText(60), 'باقي 1 ساعة');
-      expect(countdownText(309), 'باقي 5 ساعة و9 دقيقة');
+      expect(countdownText(0), 'باقي ٠ دقيقة');
+      expect(countdownText(45), 'باقي ٤٥ دقيقة');
+      expect(countdownText(60), 'باقي ١ ساعة');
+      expect(countdownText(309), 'باقي ٥ ساعة و٩ دقيقة');
     });
   });
 
@@ -91,9 +91,9 @@ void main() {
     test('بتحوّل رد الخادم لمواقيت', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final PrayerTimes times = await okService().fetch();
-      expect(times.timings['Fajr'], '05:00');
-      expect(times.timings['Sunrise'], '06:20');
-      expect(times.hijri, '13 رجب 1448 هـ');
+      expect(times.timings['Fajr'], '05:14');
+      expect(times.timings['Sunrise'], '06:47');
+      expect(times.hijri, '١٣ رجب ١٤٤٨ هـ');
       expect(times.city, 'القاهرة');
     });
 
