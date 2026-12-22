@@ -270,7 +270,8 @@ class _QiblaScreenState extends State<QiblaScreen> {
     final double? lat = c.latitude;
     final double? lon = c.longitude;
     if (lat == null || lon == null) return 'مفيش إحداثيات.';
-    final String coords = '${arabicNumber(lat.toStringAsFixed(4))}، ${arabicNumber(lon.toStringAsFixed(4))}';
+    final String coords = '${arabicNumber(arabicDecimalPoint(lat.toStringAsFixed(4)))}، '
+        '${arabicNumber(arabicDecimalPoint(lon.toStringAsFixed(4)))}';
     final DateTime? at = c.locationAt;
     final String when = at == null ? '' : ' · ${formatGregorianShort(at)}';
     final String accuracy = (c.accuracyMeters ?? 0) > 0
@@ -469,28 +470,36 @@ class _NeedlePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final Offset center = size.center(Offset.zero);
     final double length = size.width / 2 - 34;
-    final Path head = Path()
-      ..moveTo(center.dx, center.dy - length)
-      ..lineTo(center.dx - 9, center.dy - length + 26)
-      ..lineTo(center.dx + 9, center.dy - length + 26)
-      ..close();
-    canvas.drawPath(head, Paint()..color = RedaColors.goldBright);
+    // الذيل بيطلع برة الصندوق اللي في النص، عشان تعرف أي ناحية القبلة
+    // وأي ناحية ظهر الموبايل من أول نظرة.
+    final double tail = 74;
     canvas.drawLine(
       center,
-      center + const Offset(0, 34),
+      center + Offset(0, tail),
       Paint()
         ..strokeWidth = 3
         ..strokeCap = StrokeCap.round
-        ..color = RedaColors.gold.withValues(alpha: 0.35),
+        ..color = RedaColors.gold.withValues(alpha: 0.55),
+    );
+    canvas.drawCircle(
+      center + Offset(0, tail),
+      4,
+      Paint()..color = RedaColors.gold.withValues(alpha: 0.7),
     );
     canvas.drawLine(
       center,
       center + Offset(0, -(length - 26)),
       Paint()
-        ..strokeWidth = 3
+        ..strokeWidth = 3.4
         ..strokeCap = StrokeCap.round
         ..color = RedaColors.gold,
     );
+    final Path head = Path()
+      ..moveTo(center.dx, center.dy - length)
+      ..lineTo(center.dx - 10, center.dy - length + 30)
+      ..lineTo(center.dx + 10, center.dy - length + 30)
+      ..close();
+    canvas.drawPath(head, Paint()..color = RedaColors.goldBright);
     canvas.drawCircle(center, 5, Paint()..color = RedaColors.goldBright);
   }
 

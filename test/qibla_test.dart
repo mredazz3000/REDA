@@ -182,6 +182,12 @@ void main() {
       expect(compassLabel(136), 'جنوب شرق');
       expect(compassLabel(315), 'شمال غرب');
     });
+
+    test('العلامة العشرية عربية مش لاتينية', () {
+      expect(arabicDecimalPoint('30.0444'), '30\u066B0444');
+      expect(arabicDecimalPoint('30.0444').contains('.'), isFalse);
+      expect(arabicDecimalPoint('31.2357'), contains('\u066B'));
+    });
   });
 
   group('عقل شاشة القبلة', () {

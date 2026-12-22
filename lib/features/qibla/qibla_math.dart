@@ -94,6 +94,11 @@ String compassLabel(double degrees) {
 /// الزاوية بالأرقام العربية: «١٣٦°».
 String bearingLabel(double degrees) => '${arabicNumber(normalizeDegrees(degrees).round())}°';
 
+/// بيحوّل العلامة العشرية لنقطة عربية: «٣٠٫٠٤٤٤» بدل «30.0444».
+///
+/// الأرقام العربية بتستخدم U+066B (٫) مش النقطة اللاتينية.
+String arabicDecimalPoint(String value) => value.replaceAll('.', '\u066B');
+
 /// المسافة بالأرقام العربية: «١٢٣٤ كم».
 String distanceLabel(double km) => '${arabicNumber(km.round())} كم';
 
