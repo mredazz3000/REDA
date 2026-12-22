@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "14794965206",
+    "project_id": "reda-d71a6",
+    "storage_bucket": "reda-d71a6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:14794965206:android:4fea93482824d13f40c977",
+        "android_client_info": {
+          "package_name": "com.mredazz.reda"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDwQwOpO_qce_9XP2BWe6MY5yZPB93woJI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

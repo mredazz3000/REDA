@@ -1,8 +1,8 @@
-/// نماذج حلقات رضا.
-///
-/// الواجهة مبنية على النماذج دي من دلوقتي، عشان لما نظام المزامنة الآمن ييجي
-/// تتحط البيانات الحقيقية في نفس المكان من غير إعادة تصميم.
+/// نماذج حلقات رضا: الختمة، الأجزاء الـ٣٠، والتقدّم.
 library;
+
+/// عدد أجزاء الختمة.
+const int kTotalJuz = 30;
 
 /// حالة الجزء في الختمة.
 enum JuzState {
@@ -20,32 +20,44 @@ enum JuzState {
   final String label;
 }
 
-/// جزء واحد في ختمة: رقمه، حالته، واسم صاحبه لو فيه.
-///
-/// [ownerName] بيفضل null في المعاينة، ومفيش أي اسم وهمي بيتعرض على إنه حقيقي.
+/// جزء واحد في ختمة: رقمه، حالته، وصاحبه لو محجوز.
 class JuzSlot {
-  const JuzSlot({required this.number, required this.state, this.ownerName});
+  const JuzSlot({
+    required this.number,
+    required this.state,
+    this.ownerUid,
+    this.ownerName,
+  });
 
   final int number;
   final JuzState state;
+  final String? ownerUid;
   final String? ownerName;
 
   bool get isAvailable => state == JuzState.available;
+
+  /// هل الجزء ده محجوز للشخص ده؟
+  bool isMine(String? uid) => uid != null && ownerUid == uid;
 }
 
-/// ختمة: ٣٠ جزء، ونسبة تقدّم محسوبة من الأجزاء المكتملة.
-class Khitma {
-  const Khitma({
+/// ختمة واحدة: اسمها، والأجزاء الـ٣٠ بحالتها وأصحابها.
+class Circle {
+  const Circle({
     required this.id,
-    required this.title,
+    required this.name,
+    required this.createdBy,
     required this.slots,
-    this.isPrivate = false,
+    this.memberCount = 1,
   });
 
   final String id;
-  final String title;
+  final String name;
+  final String createdBy;
+
+  /// الأجزاء الـ٣٠ بالترتيب، من ١ لـ٣٠.
   final List<JuzSlot> slots;
-  final bool isPrivate;
+
+  final int memberCount;
 
   int get completed => slots.where((JuzSlot s) => s.state == JuzState.done).length;
 
@@ -53,28 +65,46 @@ class Khitma {
 
   int get available => slots.where((JuzSlot s) => s.state == JuzState.available).length;
 
+  /// التقدّم من ٠ لـ١، محسوب من الأجزاء المكتملة.
   double get progress => slots.isEmpty ? 0 : completed / slots.length;
 
-  bool get isComplete => slots.length == 30 && completed == 30;
+  /// النسبة المئوية للعرض.
+  int get progressPercent => (progress * 100).round();
 
-  /// ختمة جديدة بتتعمل لما الـ٣٠ جزء يخلصوا.
-  Khitma restart(String newId) => Khitma(
+  bool get isComplete => slots.length == kTotalJuz && completed == kTotalJuz;
+
+  /// الجزء رقم [number]، من ١ لـ٣٠.
+  JuzSlot juz(int number) => slots[number - 1];
+
+  /// ختمة جديدة بنفس الاسم: كل الأجزاء متاحة من الأول.
+  Circle restart(String newId) => Circle(
         id: newId,
-        title: title,
-        isPrivate: isPrivate,
-        slots: List<JuzSlot>.generate(
-          30,
-          (int index) => JuzSlot(number: index + 1, state: JuzState.available),
-          growable: false,
-        ),
+        name: name,
+        createdBy: createdBy,
+        slots: emptySlots(),
+      );
+
+  /// ٣٠ جزء كلهم «متاح».
+  static List<JuzSlot> emptySlots() => List<JuzSlot>.generate(
+        kTotalJuz,
+        (int index) => JuzSlot(number: index + 1, state: JuzState.available),
+        growable: false,
       );
 }
 
-/// معاينة الواجهة: ٣٠ جزء كلهم «متاح»، من غير أي أسماء.
-///
-/// دي مش ختمة حقيقية وبتتعرض في الشاشة تحت عنوان «معاينة» صريح.
-List<JuzSlot> previewSlots() => List<JuzSlot>.generate(
-      30,
-      (int index) => JuzSlot(number: index + 1, state: JuzState.available),
-      growable: false,
-    );
+/// سطر في قائمة «حلقاتي».
+class CircleSummary {
+  const CircleSummary({
+    required this.id,
+    required this.name,
+    required this.completed,
+    this.isComplete = false,
+  });
+
+  final String id;
+  final String name;
+  final int completed;
+  final bool isComplete;
+
+  int get progressPercent => ((completed / kTotalJuz) * 100).round();
+}
