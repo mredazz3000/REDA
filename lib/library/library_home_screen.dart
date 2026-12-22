@@ -202,6 +202,14 @@ class _BookCard extends StatelessWidget {
               style: const TextStyle(color: RedaColors.danger, fontSize: 11, height: 1.6),
             ),
           ],
+          if (availability != BookAvailability.downloading &&
+              store.noticeOf(book.id) != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              store.noticeOf(book.id)!,
+              style: const TextStyle(color: RedaColors.muted, fontSize: 11, height: 1.6),
+            ),
+          ],
         ],
       ),
     );
@@ -266,10 +274,51 @@ class _BookAction extends StatelessWidget {
       case BookAvailability.notDownloaded:
       case BookAvailability.unknown:
         return ElevatedButton.icon(
-          onPressed: () => store.downloadBook(book),
+          onPressed: () => _startDownload(context),
           icon: const Icon(Icons.download_rounded, size: 18),
           label: Text('نزّل (${formatBytes(book.totalBytes)})'),
         );
+    }
+  }
+
+  /// الحجم اللي هيتنزّل فعلًا، وعدد الأجزاء لو الكتاب أكتر من جزء.
+  String get _sizeLine {
+    final String size = formatBytes(book.totalBytes);
+    if (book.volumes <= 1) return 'حجمه $size';
+    return 'حجمه $size في ${arabicNumber(book.volumes)} جزء';
+  }
+
+  /// طلب تنزيل. لو الاتصال مش واي فاي، مفيش تنزيل غير بعد ما المستخدم يوافق
+  /// على البيانات بنفسه، والحجم بيتقال قبل ما يوافق.
+  Future<void> _startDownload(BuildContext context) async {
+    final DownloadStart start = await store.requestDownload(book);
+    if (start != DownloadStart.needsWifi || !context.mounted) return;
+
+    final bool? onMobileData = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('الكتاب محتاج واي فاي'),
+        content: Text(
+          '«${book.title}» $_sizeLine. التنزيل على بيانات الموبايل بياخد من باقة النت بتاعتك.',
+          style: const TextStyle(height: 1.8),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('استنى الواي فاي'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('نزّل على البيانات', style: TextStyle(color: RedaColors.gold)),
+          ),
+        ],
+      ),
+    );
+    if (!context.mounted) return;
+    if (onMobileData ?? false) {
+      await store.downloadOnMobileData(book);
+    } else {
+      store.declineDownload(book);
     }
   }
 

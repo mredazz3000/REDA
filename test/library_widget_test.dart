@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reda/app/theme/reda_theme.dart';
 import 'package:reda/library/book_reader_screen.dart';
+import 'package:reda/library/library_connection.dart';
 import 'package:reda/library/library_home_screen.dart';
 import 'package:reda/library/library_models.dart';
 import 'package:reda/library/library_store.dart';
@@ -11,7 +12,7 @@ import 'library_test_support.dart';
 
 /// بيجهّز مخزن مكتبة بمستودع وهمي فوق بيانات المخرجات التجريبية.
 Future<({LibraryStore store, FakeLibraryRepository repository, LibraryBook book})>
-    buildStore() async {
+    buildStore({LibraryConnection kind = LibraryConnection.wifi}) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   final LibraryManifest manifest = SamplePipelineOutput.read().manifest;
@@ -21,7 +22,11 @@ Future<({LibraryStore store, FakeLibraryRepository repository, LibraryBook book}
     volumes: fakeVolumes(book.id),
   );
   return (
-    store: LibraryStore(repository: repository, prefs: prefs),
+    store: LibraryStore(
+      repository: repository,
+      prefs: prefs,
+      connection: FakeConnectionProbe(kind),
+    ),
     repository: repository,
     book: book,
   );
@@ -233,5 +238,91 @@ void main() {
 
     expect(setup.store.availabilityOf(setup.book.id), BookAvailability.notDownloaded);
     expect(find.textContaining('نزّل'), findsOneWidget);
+  });
+  testWidgets('على البيانات: الزر بيسأل الأول والحجم ظاهر في السؤال', (
+    WidgetTester tester,
+  ) async {
+    final ({LibraryStore store, FakeLibraryRepository repository, LibraryBook book})
+        setup = await buildStore(kind: LibraryConnection.mobile);
+    await setup.store.load();
+
+    await pumpScreen(tester, LibraryHomeScreen(store: setup.store));
+
+    // الحجم على الزر نفسه قبل أي لمسة.
+    expect(find.textContaining(formatBytes(setup.book.totalBytes)), findsWidgets);
+
+    await tester.tap(find.textContaining('نزّل').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('الكتاب محتاج واي فاي'), findsOneWidget);
+    expect(find.textContaining(formatBytes(setup.book.totalBytes)), findsWidgets);
+    expect(find.text('نزّل على البيانات'), findsOneWidget);
+    expect(find.text('استنى الواي فاي'), findsOneWidget);
+
+    // لسه مفيش تنزيل حصل.
+    expect(setup.repository.downloaded, isEmpty);
+    expect(setup.store.availabilityOf(setup.book.id), BookAvailability.notDownloaded);
+  });
+
+  testWidgets('الموافقة على البيانات بتنزّل الكتاب', (WidgetTester tester) async {
+    final ({LibraryStore store, FakeLibraryRepository repository, LibraryBook book})
+        setup = await buildStore(kind: LibraryConnection.mobile);
+    await setup.store.load();
+
+    await pumpScreen(tester, LibraryHomeScreen(store: setup.store));
+
+    await tester.tap(find.textContaining('نزّل').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.text('نزّل على البيانات'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(setup.store.availabilityOf(setup.book.id), BookAvailability.ready);
+    expect(setup.repository.downloaded, contains(setup.book.id));
+    expect(find.textContaining('اقرأ'), findsOneWidget);
+  });
+
+  testWidgets('رفض التنزيل على البيانات بيسيب الكتاب مش منزّل ويقول السبب', (
+    WidgetTester tester,
+  ) async {
+    final ({LibraryStore store, FakeLibraryRepository repository, LibraryBook book})
+        setup = await buildStore(kind: LibraryConnection.mobile);
+    await setup.store.load();
+
+    await pumpScreen(tester, LibraryHomeScreen(store: setup.store));
+
+    await tester.tap(find.textContaining('نزّل').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.text('استنى الواي فاي'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('الكتاب محتاج واي فاي'), findsNothing);
+    expect(setup.store.availabilityOf(setup.book.id), BookAvailability.notDownloaded);
+    expect(setup.repository.downloaded, isEmpty);
+    expect(find.textContaining('محتاج واي فاي'), findsWidgets);
+    expect(find.textContaining('اقرأ'), findsNothing);
+  });
+
+  testWidgets('لو نوع الاتصال مش معروف، مفيش تنزيل من غير سؤال', (
+    WidgetTester tester,
+  ) async {
+    final ({LibraryStore store, FakeLibraryRepository repository, LibraryBook book})
+        setup = await buildStore(kind: LibraryConnection.unknown);
+    await setup.store.load();
+
+    await pumpScreen(tester, LibraryHomeScreen(store: setup.store));
+
+    await tester.tap(find.textContaining('نزّل').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('الكتاب محتاج واي فاي'), findsOneWidget);
+    expect(setup.repository.downloaded, isEmpty);
   });
 }
