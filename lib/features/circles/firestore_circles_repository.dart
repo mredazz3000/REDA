@@ -203,7 +203,14 @@ class FirestoreCirclesRepository implements CirclesRepository {
     String name = '';
     String createdBy = '';
     bool exists = false;
-    bool fromCache = false;
+    // كل مصدر بيتابع حالته لوحده: الكاش ممكن يكون في واحد منهم بس، ولو
+    // علّمنا الكل من واحد، أول لقطة من الكاش بتخلّي الختمة كلها «محفوظة»
+    // ومستحيل ترجع «من السيرفر» تاني.
+    bool circleFromCache = false;
+    bool membersFromCache = false;
+    bool juzFromCache = false;
+
+    bool anyCached() => circleFromCache || membersFromCache || juzFromCache;
     int round = 1;
     int khatmas = 0;
     CircleVisibility visibility = CircleVisibility.private;
@@ -244,14 +251,14 @@ class FirestoreCirclesRepository implements CirclesRepository {
             return byNumber[number] ?? JuzSlot(number: number, state: JuzState.available, round: round);
           }, growable: false),
         ),
-        fromCache: fromCache,
+        fromCache: anyCached(),
       ));
     }
 
     subs.add(circleRef.snapshots(includeMetadataChanges: true).listen(
       (DocumentSnapshot<Map<String, dynamic>> snap) {
         exists = snap.exists;
-        fromCache = snap.metadata.isFromCache;
+        circleFromCache = snap.metadata.isFromCache;
         final Map<String, dynamic>? data = snap.data();
         if (data != null) {
           name = (data['name'] as String?) ?? '';
@@ -269,8 +276,9 @@ class FirestoreCirclesRepository implements CirclesRepository {
       },
     ));
 
-    subs.add(circleRef.collection('members').snapshots().listen(
+    subs.add(circleRef.collection('members').snapshots(includeMetadataChanges: true).listen(
       (QuerySnapshot<Map<String, dynamic>> snap) {
+        membersFromCache = snap.metadata.isFromCache;
         memberNames = <String, String>{
           for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs)
             doc.id: (doc.data()['name'] as String?) ?? '',
@@ -284,15 +292,13 @@ class FirestoreCirclesRepository implements CirclesRepository {
       },
     ));
 
-    subs.add(circleRef.collection('juz').snapshots().listen(
+    subs.add(circleRef.collection('juz').snapshots(includeMetadataChanges: true).listen(
       (QuerySnapshot<Map<String, dynamic>> snap) {
+        juzFromCache = snap.metadata.isFromCache;
         claimed = <JuzSlot>[
           for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs)
             if (int.tryParse(doc.id.split('-').last) != null) _slotFromDoc(doc.id, doc.data()),
         ];
-        if (snap.metadata.isFromCache) {
-          fromCache = true;
-        }
         emit();
       },
       onError: (Object error) {
@@ -369,7 +375,7 @@ class FirestoreCirclesRepository implements CirclesRepository {
       },
       onError: (Object error) {
         if (!out.isClosed) {
-          out.addError(error);
+          out.addError(error is FirebaseException ? _mapError(error) : error);
         }
       },
     );
@@ -409,7 +415,12 @@ class FirestoreCirclesRepository implements CirclesRepository {
           ..sort((CircleSummary a, CircleSummary b) => a.name.compareTo(b.name));
         return list;
       },
-    );
+    )
+        // نفس السبب الحقيقي اللي رجع من السيرفر بيتقال زي ما هو: رفض قواعد
+        // مش «مفيش نت»، والفشل ده بيتعرض للمستخدم بسبب، مش بتخمين.
+        .handleError((Object error) {
+          throw error is FirebaseException ? _mapError(error) : error;
+        });
   }
 
   @override
@@ -829,6 +840,9 @@ class FirestoreCirclesRepository implements CirclesRepository {
     if (code == 'permission-denied') {
       return CirclesException(CirclesError.permissionDenied, detail: error.message);
     }
+    if (code == 'unauthenticated' || code == 'invalid-credential' || code == 'user-disabled') {
+      return CirclesException(CirclesError.auth, detail: code);
+    }
     if (code == 'already-exists' || code == 'aborted') {
       return CirclesException(CirclesError.alreadyClaimed, detail: code);
     }
@@ -841,6 +855,11 @@ class FirestoreCirclesRepository implements CirclesRepository {
   CirclesException _mapAuthError(FirebaseAuthException error) {
     if (error.code == 'network-request-failed') {
       return CirclesException(CirclesError.offline, detail: error.code);
+    }
+    if (error.code == 'operation-not-allowed' ||
+        error.code == 'invalid-api-key' ||
+        error.code == 'app-not-authorized') {
+      return CirclesException(CirclesError.auth, detail: error.code);
     }
     return CirclesException(CirclesError.unknown, detail: '${error.code} ${error.message ?? ''}');
   }

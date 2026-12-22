@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reda/features/circles/circle_models.dart';
 import 'package:reda/features/circles/circles_controller.dart';
+import 'package:reda/features/circles/circles_repository.dart';
 
 import 'circles_test_support.dart';
 
@@ -112,5 +113,110 @@ void main() {
 
     expect(ok, isFalse);
     expect(repo.displayNameValue, isEmpty);
+  });
+
+  group('الكاش مش «مفيش اتصال»', () {
+    test('لقطة من الكاش بتقول «بنحدّث»، ومش بتدّعي إن مفيش نت', () async {
+      final FakeCirclesRepository repo = FakeCirclesRepository(displayNameValue: 'محمد');
+      final CirclesController controller = CirclesController(repository: repo);
+      addTearDown(controller.dispose);
+      await controller.init();
+      final Circle? created = await controller.createCircle('ختمة');
+      repo.circleSnapshots = <CircleSnapshot>[
+        repo.snapshotOf(created!.id, fromCache: true),
+      ];
+
+      await controller.openCircle(created.id);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(controller.status, CirclesStatus.cached);
+      expect(controller.circleFromCache, isTrue);
+      expect(controller.errorMessage, isEmpty);
+    });
+
+    test('لما السيرفر يبعت نسخته الحالة بترجع «جاهز» وحدها', () async {
+      final FakeCirclesRepository repo = FakeCirclesRepository(displayNameValue: 'محمد');
+      final CirclesController controller = CirclesController(repository: repo);
+      addTearDown(controller.dispose);
+      await controller.init();
+      final Circle? created = await controller.createCircle('ختمة');
+      repo.circleSnapshots = <CircleSnapshot>[
+        repo.snapshotOf(created!.id, fromCache: true),
+        repo.snapshotOf(created.id, fromCache: false),
+      ];
+
+      await controller.openCircle(created.id);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(controller.status, CirclesStatus.ready);
+      expect(controller.circleFromCache, isFalse);
+      expect(controller.errorMessage, isEmpty);
+    });
+
+    test('الرجوع من الختمة مش بيسيب وراه «مفيش اتصال»', () async {
+      final FakeCirclesRepository repo = FakeCirclesRepository(displayNameValue: 'محمد');
+      final CirclesController controller = CirclesController(repository: repo);
+      addTearDown(controller.dispose);
+      await controller.init();
+      final Circle? created = await controller.createCircle('ختمة');
+      repo.circleSnapshots = <CircleSnapshot>[
+        repo.snapshotOf(created!.id, fromCache: true),
+      ];
+      await controller.openCircle(created.id);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      controller.closeCircle();
+
+      expect(controller.status, CirclesStatus.ready);
+      expect(controller.errorMessage, isEmpty);
+    });
+
+    test('السيرفر لو ما ردّش خالص، بنقول إننا مش قادرين نوصله — ومش بنقول إن مفيش نت',
+        () async {
+      final FakeCirclesRepository repo = FakeCirclesRepository(displayNameValue: 'محمد');
+      final CirclesController controller = CirclesController(
+        repository: repo,
+        cacheGrace: const Duration(milliseconds: 20),
+      );
+      addTearDown(controller.dispose);
+      await controller.init();
+      final Circle? created = await controller.createCircle('ختمة');
+      repo.circleSnapshots = <CircleSnapshot>[
+        repo.snapshotOf(created!.id, fromCache: true),
+      ];
+      await controller.openCircle(created.id);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      expect(controller.status, CirclesStatus.cached);
+      expect(controller.cacheStuck, isTrue);
+      expect(controller.errorMessage, isEmpty);
+    });
+
+    test('رفض القواعد بيبان بسبب حقيقي، ومش بيتقفل على «مفيش اتصال»', () async {
+      final FakeCirclesRepository repo = FakeCirclesRepository(displayNameValue: 'محمد')
+        ..myCirclesError = CirclesException(CirclesError.permissionDenied);
+      final CirclesController controller = CirclesController(repository: repo);
+      addTearDown(controller.dispose);
+
+      await controller.init();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(controller.status, CirclesStatus.error);
+      expect(controller.errorMessage, contains('مش مسموح'));
+    });
+
+    test('فشل قايمة الختمات المفتوحة لسبب مش الشبكة بيقول السبب', () async {
+      final FakeCirclesRepository repo = FakeCirclesRepository(displayNameValue: 'محمد')
+        ..openCirclesError = CirclesException(CirclesError.permissionDenied);
+      final CirclesController controller = CirclesController(repository: repo);
+      addTearDown(controller.dispose);
+
+      await controller.init();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(controller.openFailed, isTrue);
+      expect(controller.openOffline, isFalse);
+      expect(controller.openError, contains('مش مسموح'));
+    });
   });
 }

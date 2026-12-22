@@ -4,6 +4,7 @@ import 'package:reda/app/theme/reda_theme.dart';
 import 'package:reda/features/circles/circle_models.dart';
 import 'package:reda/features/circles/circle_screen.dart';
 import 'package:reda/features/circles/circles_controller.dart';
+import 'package:reda/features/circles/circles_repository.dart';
 import 'package:reda/features/circles/circles_screen.dart';
 
 import 'circles_test_support.dart';
@@ -135,5 +136,25 @@ void main() {
     expect(ok, isFalse);
     expect(controller.errorMessage, contains('اتحجز'));
     expect(repo.claims['circle-1']![6]!.ownerName, 'أحمد');
+  });
+
+  testWidgets('اللي جاي من الكاش بيبان «بنحدّث»، مش «مفيش اتصال»', (WidgetTester tester) async {
+    final FakeCirclesRepository repo = FakeCirclesRepository(displayNameValue: 'محمد');
+    final CirclesController controller = await pumpCircles(tester, repo);
+    addTearDown(controller.dispose);
+    final Circle? created = await controller.createCircle('ختمة');
+    repo.circleSnapshots = <CircleSnapshot>[
+      repo.snapshotOf(created!.id, fromCache: true),
+    ];
+
+    await controller.openCircle(created.id);
+    await tester.pump(const Duration(milliseconds: 10));
+
+    expect(find.text('بنحدّث الختمات'), findsOneWidget);
+    expect(find.text('مفيش اتصال بالإنترنت'), findsNothing);
+
+    // قفل الختمة بيوقف مؤقت الانتظار، فمفيش حاجة معلّقة بعد الاختبار.
+    controller.closeCircle();
+    await tester.pump();
   });
 }

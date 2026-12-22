@@ -15,6 +15,16 @@ class FakeCirclesRepository implements CirclesRepository {
   bool offline;
   String displayNameValue;
 
+  /// لما بتتحط، watchCircle بيبعت السلسلة دي بالظبط بدل اللقطة الواحدة،
+  /// عشان نجرّب الترتيب الحقيقي: الكاش الأول وبعده السيرفر.
+  List<CircleSnapshot>? circleSnapshots;
+
+  /// خطأ بيتحط في مسار قايمة «ختماتي» بدل ما تيجي.
+  Object? myCirclesError;
+
+  /// خطأ بيتحط في مسار قايمة الختمات المفتوحة بدل ما تيجي.
+  Object? openCirclesError;
+
   /// الـuid بتاع اللي بيعمل الاختبار. بيتغيّر عشان نجرّب أكتر من شخص.
   String me = 'uid-me';
 
@@ -134,6 +144,10 @@ class FakeCirclesRepository implements CirclesRepository {
 
   @override
   Stream<List<CircleSummary>> watchOpenCircles() async* {
+    final Object? error = openCirclesError;
+    if (error != null) {
+      throw error;
+    }
     yield <CircleSummary>[
       for (final String id in names.keys)
         if (visibility[id] == true)
@@ -163,11 +177,26 @@ class FakeCirclesRepository implements CirclesRepository {
 
   @override
   Stream<CircleSnapshot> watchCircle(String circleId) async* {
+    final List<CircleSnapshot>? scripted = circleSnapshots;
+    if (scripted != null) {
+      for (final CircleSnapshot snapshot in scripted) {
+        yield snapshot;
+      }
+      return;
+    }
     yield CircleSnapshot(_circle(circleId), fromCache: offline);
   }
 
+  /// لقطة من الختمة دي، عشان الاختبار يبعت كاش وبعده سيرفر.
+  CircleSnapshot snapshotOf(String circleId, {required bool fromCache}) =>
+      CircleSnapshot(_circle(circleId), fromCache: fromCache);
+
   @override
   Stream<List<CircleSummary>> watchMyCircles() async* {
+    final Object? error = myCirclesError;
+    if (error != null) {
+      throw error;
+    }
     final Set<String> mine = index[me] ?? <String>{};
     yield <CircleSummary>[
       for (final String id in mine)
