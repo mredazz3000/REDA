@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/reda_theme.dart';
-import '../../app/widgets/feature_info_screen.dart';
 import '../../app/widgets/feature_state.dart';
 import '../../app/widgets/feature_tile.dart';
 import '../../app/widgets/reda_card.dart';
