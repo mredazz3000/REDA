@@ -14,6 +14,18 @@ const double kKaabaLongitude = 39.8262;
 /// أقصى دقة معقولة للبوصلة في الموبايل، بنستخدمها في التحذيرات بس.
 const double kCompassWarningAccuracyDegrees = 15.0;
 
+/// هامش الاتجاه اللي بنعتبره «متجه على القبلة»: ٣ درجات يمين أو شمال.
+/// أقل من كده مش فرق يبان في إيد ماسكة موبايل.
+const double kAlignedToleranceDegrees = 3.0;
+
+/// الهامش اللي بنخرج بيه من حالة «متجه على القبلة»: ٦ درجات.
+/// أكبر من هامش الدخول عشان الحالة ما ترفرفش مع اهتزاز بسيط في القراءة.
+const double kAlignedReleaseDegrees = 6.0;
+
+/// معامل التنعيم الافتراضي لاتجاه البوصلة: كل قراءة جديدة بتحرّك السهم
+/// ربع المسافة ناحية القراءة، فالسهم بيمشي بسلاسة بدل ما يترعش.
+const double kHeadingSmoothingFactor = 0.25;
+
 double _toRadians(double degrees) => degrees * math.pi / 180.0;
 double _toDegrees(double radians) => radians * 180.0 / math.pi;
 
@@ -103,6 +115,36 @@ double dialDegrees(double heading) => normalizeDegrees(-heading);
 double shortestTurn({required double from, required double to}) {
   final double diff = normalizeDegrees(to - from);
   return diff > 180 ? diff - 360 : diff;
+}
+
+/// تنعيم اتجاه الموبايل: متوسط متحرك دائري بين القراءة القديمة والجديدة.
+///
+/// حساس البوصلة بيبعت قراءة كل شوية بفرق درجة أو درجتين، ولو حرّكنا السهم
+/// على القراءة الخام هيترعش في إيد المستخدم. التنعيم بيمشي على أقصر قوس
+/// (مش على الفرق الحسابي) عشان عند ٠/٣٦٠ درجة ما يلفش نص لفة غلط.
+double smoothHeading({
+  required double? previous,
+  required double next,
+  double factor = kHeadingSmoothingFactor,
+}) {
+  final double clamped = factor.clamp(0.0, 1.0);
+  if (previous == null) return normalizeDegrees(next);
+  return normalizeDegrees(previous + shortestTurn(from: previous, to: next) * clamped);
+}
+
+/// هل السهم قريب كفاية من العلامة اللي فوق القرص (٠ درجة)؟
+bool isQiblaAligned(
+  double needleDegreesValue, {
+  double tolerance = kAlignedToleranceDegrees,
+}) =>
+    shortestTurn(from: 0, to: needleDegreesValue).abs() <= tolerance;
+
+/// عدد الدرجات اللي لسه محتاج تلفها، مقرّبة لأقرب ٥ درجات، ومعاها ناحية اللف.
+///
+/// موجب = يمين (عقارب الساعة)، سالب = يسار.
+double turnDegrees(double needleDegreesValue) {
+  final double turn = shortestTurn(from: 0, to: needleDegreesValue);
+  return (turn / 5).roundToDouble() * 5;
 }
 
 const List<String> _compassLabels = <String>[

@@ -13,6 +13,11 @@ import 'qibla_math.dart';
 import 'qibla_platform.dart';
 
 /// شاشة اتجاه القبلة الحقيقية: موقع + بوصلة + حساب، ورسالة صريحة في كل حالة.
+///
+/// الشاشة بتقول للمستخدم حاجتين مختلفين وبتفصل بينهم بوضوح:
+/// ١) الزاوية بالدرجات: محسوبة من إحداثياته للكعبة، ودي رقم مظبوط.
+/// ٢) اتجاه الموبايل: جاي من حساس البوصلة، وده اللي ممكن يبقى غلط. لما
+///    الحساس يقول إن قراءته ضعيفة، الشاشة بتقول كده ومابتقدّمش السهم كحقيقة.
 class QiblaScreen extends StatefulWidget {
   const QiblaScreen({super.key, this.platform, this.controller});
 
@@ -26,13 +31,14 @@ class QiblaScreen extends StatefulWidget {
   State<QiblaScreen> createState() => _QiblaScreenState();
 }
 
-class _QiblaScreenState extends State<QiblaScreen> {
+class _QiblaScreenState extends State<QiblaScreen> with WidgetsBindingObserver {
   late final QiblaController _controller;
   late final bool _ownsController;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? QiblaController(platform: widget.platform);
     _controller.addListener(_onChanged);
@@ -44,7 +50,15 @@ class _QiblaScreenState extends State<QiblaScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // المستخدم ممكن يكون رجع من إعدادات الموبايل (سمح بالموقع) أو يكون اتحرّك
+    // من مكانه، فبنحدّث الإحداثيات لو قديمة.
+    if (state == AppLifecycleState.resumed) _controller.refreshIfStale();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.removeListener(_onChanged);
     if (_ownsController) _controller.dispose();
     super.dispose();
@@ -73,14 +87,21 @@ class _QiblaScreenState extends State<QiblaScreen> {
     final bool tracking = c.compassAvailable == true && c.hasHeading;
     final double? needle = bearing == null ? null : (tracking ? c.needleAngle : bearing);
     final double dialAngle = tracking ? c.dialAngle : 0;
+    final bool aligned = c.isAligned;
+    final bool trusted = c.directionTrusted;
+
+    // السهم بيترسم كامل لما الاتجاه يبقى محسوب من غير بوصلة (بيشاور على
+    // الزاوية من الشمال، ودي حقيقة)، ومتقطّع لما البوصلة شغالة بدقة ضعيفة.
+    final bool solidNeedle = !tracking || trusted;
 
     return RedaCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+      borderColor: aligned ? RedaColors.success.withValues(alpha: 0.45) : null,
       child: Column(
         children: <Widget>[
           SizedBox(
-            width: 264,
-            height: 264,
+            width: 288,
+            height: 288,
             child: Stack(
               alignment: Alignment.center,
               children: <Widget>[
@@ -96,25 +117,52 @@ class _QiblaScreenState extends State<QiblaScreen> {
                     angle: needle * math.pi / 180,
                     child: CustomPaint(
                       size: const Size.square(264),
-                      painter: const _NeedlePainter(),
+                      painter: _NeedlePainter(solid: solidNeedle, aligned: aligned),
                     ),
                   ),
-                _dialCenter(bearing),
+                _dialCenter(bearing, aligned: aligned),
+                // العلامة الثابتة فوق القرص: دي ناحية الموبايل. المستخدم بيلف
+                // الموبايل لحد ما السهم الذهبي يطلع عليها.
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: CustomPaint(
+                      size: const Size(24, 12),
+                      painter: _MarkerPainter(
+                        color: aligned
+                            ? RedaColors.success
+                            : (bearing == null ? RedaColors.muted : RedaColors.goldBright),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           if (bearing != null)
             Text(
               'القبلة ${bearingLabel(bearing)} من الشمال، ${compassLabel(bearing)}',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: RedaColors.ink, fontSize: 13, height: 1.7),
+              style: const TextStyle(
+                color: RedaColors.ink,
+                fontSize: 14,
+                height: 1.7,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           if (bearing != null && c.distanceKm != null)
             Text(
               'المسافة للكعبة ${distanceLabel(c.distanceKm!)}',
               textAlign: TextAlign.center,
               style: const TextStyle(color: RedaColors.muted, fontSize: 12, height: 1.7),
+            ),
+          if (bearing != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: _directionBanner(),
             ),
           if (bearing != null && !tracking)
             Padding(
@@ -133,7 +181,53 @@ class _QiblaScreenState extends State<QiblaScreen> {
     );
   }
 
-  Widget _dialCenter(double? bearing) {
+  /// السطر اللي بيقول للمستخدم إيه اللي يعمله دلوقتي بالظبط.
+  Widget _directionBanner() {
+    final QiblaController c = _controller;
+    if (c.compassAvailable == false) return const SizedBox.shrink();
+    if (!c.hasHeading) {
+      return const _Banner(
+        icon: Icons.explore_rounded,
+        tone: _BannerTone.hint,
+        title: 'مستنيين أول قراءة من البوصلة',
+        text: 'ثانية واحدة والسهم هيبدأ يتحرك مع الموبايل.',
+      );
+    }
+    if (!c.directionTrusted) {
+      return const _Banner(
+        icon: Icons.warning_amber_rounded,
+        tone: _BannerTone.warn,
+        title: 'الاتجاه تقديري دلوقتي',
+        text: 'الرقم اللي فوق محسوب من موقعك ومظبوط، بس اتجاه الموبايل نفسه مش '
+            'موثوق، فالسهم ممكن يبقى غلط. ابعّد عن أي حاجة معدنية وحرّك '
+            'الموبايل على شكل رقم ٨، وبعدها ابص على السهم تاني.',
+      );
+    }
+    if (c.isAligned) {
+      return const _Banner(
+        icon: Icons.check_circle_rounded,
+        tone: _BannerTone.good,
+        title: 'أنت متجه على القبلة',
+        text: 'فضل على الاتجاه ده. السهم الذهبي واقف على العلامة اللي فوق القرص.',
+      );
+    }
+    final double? turn = c.turnAngle;
+    final int degrees = turn == null ? 0 : turn.abs().round();
+    final String title;
+    if (degrees < 1) {
+      title = 'قرّب كده';
+    } else {
+      title = 'لف الموبايل ${arabicNumber(degrees)}° ناحية ${(turn ?? 0) > 0 ? 'اليمين' : 'اليسار'}';
+    }
+    return _Banner(
+      icon: Icons.rotate_right_rounded,
+      tone: _BannerTone.hint,
+      title: title,
+      text: 'لف بالراحة لحد ما السهم الذهبي يطلع لفوق ويقف على العلامة.',
+    );
+  }
+
+  Widget _dialCenter(double? bearing, {required bool aligned}) {
     final QiblaController c = _controller;
     return Container(
       width: 116,
@@ -141,7 +235,11 @@ class _QiblaScreenState extends State<QiblaScreen> {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: RedaColors.bgDeep.withValues(alpha: 0.92),
-        border: Border.all(color: RedaColors.gold.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: aligned
+              ? RedaColors.success.withValues(alpha: 0.75)
+              : RedaColors.gold.withValues(alpha: 0.35),
+        ),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -253,11 +351,21 @@ class _QiblaScreenState extends State<QiblaScreen> {
             ],
           ));
         }
+        // دقة البوصلة جنب السهم، مش مخبّية تحت خالص.
+        widgets.add(_compassCard());
         widgets.add(_InfoCard(
           icon: Icons.place_rounded,
           text: _locationLine(),
         ));
-        widgets.add(_compassCard());
+        widgets.add(Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: SoftButton(
+            label: c.isRefreshing ? 'بنجيب موقعك من جديد…' : 'حدّث موقعي',
+            icon: Icons.my_location_rounded,
+            expand: true,
+            onTap: c.isRefreshing ? null : c.refreshLocation,
+          ),
+        ));
       case QiblaPhase.loading:
         break;
     }
@@ -291,19 +399,107 @@ class _QiblaScreenState extends State<QiblaScreen> {
                 'الزاوية فوق محسوبة من موقعك، ولو معاك بوصلة عادية استخدمها.',
       );
     }
-    if (c.needsCalibration) {
-      return _NoticeCard(
-        icon: Icons.sync_problem_rounded,
-        title: 'البوصلة محتاجة معايرة',
-        text: 'قراءة البوصلة دلوقتي ${c.compassAccuracy.label}. حرّك الموبايل في '
-            'الهوا على شكل رقم ٨ كام مرة، وبعّده عن أي حاجة معدنية، وبعدها '
-            'القراءة هتظبط لوحدها.',
-      );
+    switch (c.compassAccuracy) {
+      case CompassAccuracy.high:
+        // القراءة كويسة: مفيش حاجة مطلوبة من المستخدم، فمفيش تعليمات هنا.
+        return const _InfoCard(
+          icon: Icons.explore_rounded,
+          text: 'البوصلة شغالة، دقة القراءة دقيقة.',
+        );
+      case CompassAccuracy.medium:
+        return const _InfoCard(
+          icon: Icons.explore_rounded,
+          text: 'البوصلة شغالة، دقة القراءة مقبولة. لو حسّيت إن السهم بيلف '
+              'لوحده، حرّك الموبايل على شكل رقم ٨ وابعده عن المعدن.',
+        );
+      case CompassAccuracy.low:
+        return const _NoticeCard(
+          icon: Icons.sync_problem_rounded,
+          title: 'البوصلة محتاجة معايرة',
+          text: 'قراءة البوصلة دلوقتي ضعيفة، والاتجاه اللي بيوريه السهم ممكن '
+              'يبقى غلط بدرجات. ابعّد عن أي حاجة معدنية (حديد، سماعات، تابلوه '
+              'عربية) وحرّك الموبايل في الهوا على شكل رقم ٨ كام مرة، والقراءة '
+              'هتظبط لوحدها.',
+        );
+      case CompassAccuracy.unreliable:
+        return const _NoticeCard(
+          icon: Icons.sync_problem_rounded,
+          title: 'قراءة البوصلة مش موثوقة',
+          text: 'الحساس نفسه مش واثق في القراءة دلوقتي. السهم اللي بتشوفه '
+              'تقديري، ومتقيسش عليه. ابعّد عن المعدن وحرّك الموبايل على شكل '
+              'رقم ٨، ولو فضلت كده اقفل الشاشة وافتحها تاني: القفل والفتح '
+              'بيوقف قراءة الحساس ويرجع يشغّلها من جديد، وده اللي بيعيد '
+              'المعايرة التلقائية اللي بيعملها أندرويد.',
+        );
+      case CompassAccuracy.unknown:
+        return const _NoticeCard(
+          icon: Icons.hourglass_empty_rounded,
+          title: 'لسه مفيش قراءة دقيقة',
+          text: 'مستنيين الحساس يبعت أول قراءة موثوقة، والاتجاه اللي بتشوفه '
+              'دلوقتي تقديري. لو الحالة دي فضلت، اقفل الشاشة وافتحها تاني '
+              'عشان نقرا من الحساس من جديد.',
+        );
     }
-    return _InfoCard(
-      icon: Icons.explore_rounded,
-      text: 'البوصلة شغالة، دقة القراءة ${c.compassAccuracy.label}. '
-          'خلي الموبايل أفقي وابعده عن المعدن، والسهم هيتابع حركتك.',
+  }
+}
+
+enum _BannerTone { good, warn, hint }
+
+/// شريط الحالة اللي بيقول للمستخدم إيه اللي يعمله دلوقتي.
+class _Banner extends StatelessWidget {
+  const _Banner({
+    required this.icon,
+    required this.tone,
+    required this.title,
+    required this.text,
+  });
+
+  final IconData icon;
+  final _BannerTone tone;
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color accent = switch (tone) {
+      _BannerTone.good => RedaColors.success,
+      _BannerTone.warn => RedaColors.goldBright,
+      _BannerTone.hint => RedaColors.muted,
+    };
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: tone == _BannerTone.good ? 0.14 : 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(icon, color: accent, size: 17),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: tone == _BannerTone.good ? RedaColors.success : RedaColors.ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            text,
+            style: const TextStyle(color: RedaColors.muted, fontSize: 11.5, height: 1.75),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -397,6 +593,26 @@ class _NoticeCard extends StatelessWidget {
   }
 }
 
+/// العلامة الثابتة اللي فوق القرص: ناحية الموبايل اللي المفروض تروح للكعبة.
+class _MarkerPainter extends CustomPainter {
+  const _MarkerPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Path path = Path()
+      ..moveTo(size.width / 2, size.height)
+      ..lineTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MarkerPainter oldDelegate) => oldDelegate.color != color;
+}
+
 /// قرص البوصلة: حلقة، علامات، واتجاهات عربية.
 class _DialPainter extends CustomPainter {
   @override
@@ -463,8 +679,14 @@ class _DialPainter extends CustomPainter {
 }
 
 /// سهم القبلة: رأس ذهبي وذيل خفيف، لطالع لفوق (شمال القرص).
+///
+/// [solid] بيفرق بين اتجاه محسوب من غير بوصلة أو بوصلة دقيقة (خط كامل)،
+/// واتجاه جاي من حساس مش موثوق (خط متقطّع وخفيف، عشان ما يبقاش ادّعاء).
 class _NeedlePainter extends CustomPainter {
-  const _NeedlePainter();
+  const _NeedlePainter({required this.solid, required this.aligned});
+
+  final bool solid;
+  final bool aligned;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -473,36 +695,69 @@ class _NeedlePainter extends CustomPainter {
     // الذيل بيطلع برة الصندوق اللي في النص، عشان تعرف أي ناحية القبلة
     // وأي ناحية ظهر الموبايل من أول نظرة.
     final double tail = 74;
-    canvas.drawLine(
+    final Color color = solid
+        ? (aligned ? RedaColors.success : RedaColors.gold)
+        : RedaColors.muted.withValues(alpha: 0.65);
+
+    _line(
+      canvas,
       center,
       center + Offset(0, tail),
       Paint()
         ..strokeWidth = 3
         ..strokeCap = StrokeCap.round
-        ..color = RedaColors.gold.withValues(alpha: 0.55),
+        ..color = color.withValues(alpha: solid ? 0.55 : 0.4),
     );
     canvas.drawCircle(
       center + Offset(0, tail),
       4,
-      Paint()..color = RedaColors.gold.withValues(alpha: 0.7),
+      Paint()..color = color.withValues(alpha: solid ? 0.7 : 0.45),
     );
-    canvas.drawLine(
+    _line(
+      canvas,
       center,
       center + Offset(0, -(length - 26)),
       Paint()
         ..strokeWidth = 3.4
         ..strokeCap = StrokeCap.round
-        ..color = RedaColors.gold,
+        ..color = color,
     );
     final Path head = Path()
       ..moveTo(center.dx, center.dy - length)
       ..lineTo(center.dx - 10, center.dy - length + 30)
       ..lineTo(center.dx + 10, center.dy - length + 30)
       ..close();
-    canvas.drawPath(head, Paint()..color = RedaColors.goldBright);
-    canvas.drawCircle(center, 5, Paint()..color = RedaColors.goldBright);
+    canvas.drawPath(
+      head,
+      Paint()..color = solid ? (aligned ? RedaColors.success : RedaColors.goldBright) : color,
+    );
+    canvas.drawCircle(
+      center,
+      5,
+      Paint()..color = solid ? (aligned ? RedaColors.success : RedaColors.goldBright) : color,
+    );
+  }
+
+  /// خط عادي أو متقطّع حسب ثقة الاتجاه.
+  void _line(Canvas canvas, Offset from, Offset to, Paint paint) {
+    if (solid) {
+      canvas.drawLine(from, to, paint);
+      return;
+    }
+    const double dash = 9;
+    const double gap = 7;
+    final double total = (to - from).distance;
+    if (total <= 0) return;
+    final Offset step = (to - from) / total;
+    double travelled = 0;
+    while (travelled < total) {
+      final double end = math.min(travelled + dash, total);
+      canvas.drawLine(from + step * travelled, from + step * end, paint);
+      travelled = end + gap;
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _NeedlePainter oldDelegate) => false;
+  bool shouldRepaint(covariant _NeedlePainter oldDelegate) =>
+      oldDelegate.solid != solid || oldDelegate.aligned != aligned;
 }

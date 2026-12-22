@@ -81,8 +81,11 @@ class QiblaController extends ChangeNotifier {
   bool? _compassAvailable;
   String? _compassProblem;
   double? _heading;
+  double? _smoothedHeading;
   CompassAccuracy _compassAccuracy = CompassAccuracy.unknown;
   bool _hasHeading = false;
+  bool _aligned = false;
+  bool _refreshing = false;
 
   QiblaPhase get phase => _phase;
   QiblaNotice get notice => _notice;
@@ -96,8 +99,12 @@ class QiblaController extends ChangeNotifier {
   bool? get compassAvailable => _compassAvailable;
   String? get compassProblem => _compassProblem;
   double? get heading => _heading;
+
+  /// اتجاه الموبايل بعد التنعيم: ده اللي السهم بيمشي عليه، عشان ما يترعشش.
+  double? get smoothedHeading => _smoothedHeading;
   CompassAccuracy get compassAccuracy => _compassAccuracy;
   bool get hasHeading => _hasHeading;
+  bool get isRefreshing => _refreshing;
 
   /// هل السهم المفروض يتحرك؟ لا لو مفيش قبلة، ولا لو مفيش بوصلة، ولا لو
   /// الحساس لسه مابلّغش عن قراءة.
@@ -106,16 +113,48 @@ class QiblaController extends ChangeNotifier {
   /// هل البوصلة محتاجة معايرة؟
   bool get needsCalibration => _compassAccuracy.needsCalibration;
 
+  /// هل نثق في اتجاه الموبايل؟
+  ///
+  /// الزاوية نفسها (القبلة بالدرجات) محسوبة من الإحداثيات ودايمًا مظبوطة؛
+  /// اللي ممكن يبقى غلط هو اتجاه الموبايل اللي جاي من الحساس. عشان كده ما
+  /// بنقولش للمستخدم «متجه على القبلة» غير لما الحساس يقول إن قراءته دقيقة
+  /// أو مقبولة. قراءة ضعيفة أو مش موثوقة أو مجهولة = اتجاه تقديري.
+  bool get directionTrusted =>
+      _compassAvailable == true &&
+      _hasHeading &&
+      (_compassAccuracy == CompassAccuracy.high || _compassAccuracy == CompassAccuracy.medium);
+
+  /// هل الموبايل متجه على القبلة دلوقتي؟ (بتتحسب بالهيستيريسيس تحت.)
+  bool get isAligned => _aligned && directionTrusted;
+
   /// زاوية السهم الحالية بالدرجات، أو null لو مفيش سهم.
   double? get needleAngle {
     final double? qibla = _bearing;
-    final double? current = _heading;
+    final double? current = _smoothedHeading ?? _heading;
     if (qibla == null || current == null) return null;
     return needleDegrees(bearing: qibla, heading: current);
   }
 
+  /// قد إيه لسه محتاج يلف الموبايل، مقرّبة لأقرب ٥ درجات (موجب = يمين).
+  double? get turnAngle {
+    final double? needle = needleAngle;
+    if (needle == null) return null;
+    return turnDegrees(needle);
+  }
+
   /// زاوية قرص البوصلة بالدرجات.
-  double get dialAngle => dialDegrees(_heading ?? 0);
+  double get dialAngle => dialDegrees(_smoothedHeading ?? _heading ?? 0);
+
+  /// هل الموقع المحفوظ قديم كفاية إننا نطلب قراءة جديدة لما الشاشة ترجع تاني؟
+  static const Duration locationStaleAfter = Duration(minutes: 10);
+
+  bool get locationIsStale {
+    final DateTime? at = _locationAt;
+    if (at == null) return false;
+    return _now().difference(at) > locationStaleAfter;
+  }
+
+  DateTime _now() => (clock ?? DateTime.now)();
 
   /// بتتنادى مرة واحدة لما الشاشة تتفتح.
   Future<void> start() async {
@@ -165,9 +204,11 @@ class QiblaController extends ChangeNotifier {
         (CompassReading reading) {
           if (_disposed) return;
           _heading = reading.headingDegrees;
+          _smoothedHeading = smoothHeading(previous: _smoothedHeading, next: reading.headingDegrees);
           _compassAccuracy = reading.accuracy;
           _hasHeading = true;
           _compassProblem = null;
+          _updateAlignment();
           _notify();
         },
         onError: (Object error) {
@@ -187,8 +228,50 @@ class QiblaController extends ChangeNotifier {
     }
   }
 
-  Future<void> _locate() async {
-    final LocationResult result = await _location.acquire();
+  /// بيحدّث حالة «متجه على القبلة» بالهيستيريسيس: بندخل عند ٣ درجات وبنطلع
+  /// عند ٦ درجات، عشان الحالة ما ترفرفش مع اهتزاز بسيط في الإيد.
+  void _updateAlignment() {
+    if (!directionTrusted) {
+      _aligned = false;
+      return;
+    }
+    final double? needle = needleAngle;
+    if (needle == null) {
+      _aligned = false;
+      return;
+    }
+    final double difference = shortestTurn(from: 0, to: needle).abs();
+    _aligned = _aligned
+        ? difference <= kAlignedReleaseDegrees
+        : difference <= kAlignedToleranceDegrees;
+  }
+
+  /// إعادة قراءة الموقع من غير ما نعيد بناء الشاشة: بيرجع يحسب القبلة
+  /// والمسافة على الإحداثيات الجديدة (المستخدم ممكن يكون اتحرك).
+  Future<void> refreshLocation() async {
+    if (_disposed || _refreshing) return;
+    _refreshing = true;
+    _notify();
+    try {
+      await _acquireAndApply(forceFresh: true);
+    } finally {
+      _refreshing = false;
+      _notify();
+    }
+  }
+
+  /// لما الشاشة ترجع من الخلفية: نحدّث الموقع لو قديم، أو لو الحالة مش جاهزة
+  /// (مثلاً المستخدم راح الإعدادات وسمح بالموقع).
+  Future<void> refreshIfStale() async {
+    if (_phase != QiblaPhase.ready || locationIsStale) {
+      await refreshLocation();
+    }
+  }
+
+  Future<void> _locate() => _acquireAndApply();
+
+  Future<void> _acquireAndApply({bool forceFresh = false}) async {
+    final LocationResult result = await _location.acquire(forceFresh: forceFresh);
     if (_disposed) return;
     _message = result.message;
 
@@ -241,6 +324,7 @@ class QiblaController extends ChangeNotifier {
     _distanceKm = distanceToKaabaKm(latitude: fix.latitude, longitude: fix.longitude);
     _phase = QiblaPhase.ready;
     _notice = usingSaved ? _savedNotice(notice) : notice;
+    _updateAlignment();
     _notify();
   }
 

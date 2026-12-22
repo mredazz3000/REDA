@@ -27,6 +27,9 @@ class FakeQiblaPlatform implements QiblaPlatform {
 
   int checkCalls = 0;
   int requestCalls = 0;
+
+  /// طلبات قراءة الموقع نفسها (مش طلبات الصلاحية).
+  int locationRequests = 0;
   int appSettingsCalls = 0;
   int locationSettingsCalls = 0;
   final StreamController<CompassReading> compassController =
@@ -50,6 +53,7 @@ class FakeQiblaPlatform implements QiblaPlatform {
 
   @override
   Future<LocationFix> requestLocation({Duration timeout = const Duration(seconds: 20)}) async {
+    locationRequests++;
     final LocationFix? fix = fresh;
     if (fix == null) {
       throw const QiblaException('location_unavailable', 'مقدرناش نحدد موقعك دلوقتي.');
@@ -74,11 +78,12 @@ class FakeQiblaPlatform implements QiblaPlatform {
   }
 }
 
-LocationFix fixAt(double lat, double lon, {Duration age = Duration.zero}) => LocationFix(
+LocationFix fixAt(double lat, double lon, {Duration age = Duration.zero, DateTime? at}) =>
+    LocationFix(
       latitude: lat,
       longitude: lon,
       accuracyMeters: 8,
-      timestamp: DateTime.now().subtract(age),
+      timestamp: at ?? DateTime.now().subtract(age),
     );
 
 /// القيم المرجعية من خدمة Aladhan (api.aladhan.com/v1/qibla/{lat}/{lon})،
@@ -115,6 +120,37 @@ Future<void> pumpScreen(WidgetTester tester, Widget child) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
 }
+
+/// بتعمل emit لنفس القراءة كام مرة لحد ما التنعيم يستقر على الرقم ده.
+Future<void> settleHeading(
+  FakeQiblaPlatform platform,
+  double heading, {
+  CompassAccuracy accuracy = CompassAccuracy.high,
+  int times = 14,
+}) async {
+  for (int i = 0; i < times; i++) {
+    platform.emitHeading(heading, accuracy: accuracy);
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
+/// نفس [settleHeading] بس للاختبارات اللي بترسم واجهة: البمب هو اللي
+/// بيخلّي القراءة توصل للشاشة.
+Future<void> settleHeadingOnScreen(
+  WidgetTester tester,
+  FakeQiblaPlatform platform,
+  double heading, {
+  CompassAccuracy accuracy = CompassAccuracy.high,
+  int times = 14,
+}) async {
+  for (int i = 0; i < times; i++) {
+    platform.emitHeading(heading, accuracy: accuracy);
+    await tester.pump();
+  }
+}
+
+/// اتجاه القبلة من القاهرة، نفس الرقم المرجعي اللي فوق.
+const double kCairoBearing = 136.13734265497988;
 
 void main() {
   group('حساب اتجاه القبلة', () {
@@ -187,6 +223,38 @@ void main() {
       expect(arabicDecimalPoint('30.0444'), '30\u066B0444');
       expect(arabicDecimalPoint('30.0444').contains('.'), isFalse);
       expect(arabicDecimalPoint('31.2357'), contains('\u066B'));
+    });
+  });
+
+  group('القبلة بالظبط: تنعيم ومحاذاة', () {
+    test('التنعيم بيمشي على أقصر قوس ومابيقفزش عند ٠/٣٦٠', () {
+      expect(smoothHeading(previous: null, next: 90), 90);
+      // من ٣٥٩ لـ ١: الفرق درجتين، مش ٣٥٨.
+      expect(smoothHeading(previous: 359, next: 1, factor: 0.5), closeTo(0, 0.001));
+      expect(smoothHeading(previous: 10, next: 50, factor: 0.25), closeTo(20, 0.001));
+      // معامل غير معقول مابيكسرش الحساب.
+      expect(smoothHeading(previous: 10, next: 50, factor: 4), closeTo(50, 0.001));
+      expect(smoothHeading(previous: 10, next: 50, factor: -1), closeTo(10, 0.001));
+    });
+
+    test('المحاذاة بهامش ٣ درجات', () {
+      expect(isQiblaAligned(0), isTrue);
+      expect(isQiblaAligned(2.9), isTrue);
+      expect(isQiblaAligned(-2.9), isTrue);
+      expect(isQiblaAligned(3.1), isFalse);
+      expect(isQiblaAligned(-3.1), isFalse);
+      // ٣٥٧ يعني ٣ درجات شمال، فبتتحسب محاذاة.
+      expect(isQiblaAligned(357), isTrue);
+      expect(isQiblaAligned(180), isFalse);
+    });
+
+    test('زاوية اللف بتتقرب لأقرب ٥ درجات وبتقول الناحية', () {
+      expect(turnDegrees(47), 45);
+      expect(turnDegrees(-47), -45);
+      expect(turnDegrees(2), 0);
+      expect(turnDegrees(178), 180);
+      expect(turnDegrees(-178), -180);
+      expect(turnDegrees(358), 0);
     });
   });
 
@@ -334,6 +402,128 @@ void main() {
       expect(controller.bearing, isNull);
       controller.dispose();
     });
+
+    test('اتجاه الموبايل بيتنعّم، فالسهم مابيترعشش مع كل قراءة', () async {
+      final FakeQiblaPlatform platform = FakeQiblaPlatform(
+        lastKnown: fixAt(30.0444, 31.2357),
+      );
+      final QiblaController controller = QiblaController(platform: platform);
+      await controller.start();
+
+      platform.emitHeading(90);
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.needleAngle, closeTo(kCairoBearing - 90, 0.01));
+
+      // قراءة جديدة بفرق ٤٠ درجة: السهم بيمشي ربع المسافة بس، مش كلها.
+      platform.emitHeading(130);
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.smoothedHeading, closeTo(100, 0.001));
+      expect(controller.needleAngle, closeTo(kCairoBearing - 100, 0.01));
+      controller.dispose();
+    });
+
+    test('لما الموبايل يتجه على القبلة، الكنترولر بيقول كده', () async {
+      final FakeQiblaPlatform platform = FakeQiblaPlatform(
+        lastKnown: fixAt(30.0444, 31.2357),
+      );
+      final QiblaController controller = QiblaController(platform: platform);
+      await controller.start();
+
+      await settleHeading(platform, kCairoBearing);
+      expect(controller.directionTrusted, isTrue);
+      expect(controller.isAligned, isTrue);
+
+      // ٤ درجات بعيد: لسه جوه هامش الخروج (٦ درجات)، فالحالة مابتترفرفش.
+      await settleHeading(platform, kCairoBearing - 4);
+      expect(controller.isAligned, isTrue);
+
+      // ٨ درجات بعيد: خرجنا من الهامش.
+      await settleHeading(platform, kCairoBearing - 8);
+      expect(controller.isAligned, isFalse);
+
+      // ورجوع لجوه هامش الدخول (٣ درجات).
+      await settleHeading(platform, kCairoBearing - 2);
+      expect(controller.isAligned, isTrue);
+      controller.dispose();
+    });
+
+    test('قراءة ضعيفة أو مش موثوقة: مفيش ادّعاء إننا متجهين على القبلة', () async {
+      final FakeQiblaPlatform platform = FakeQiblaPlatform(
+        lastKnown: fixAt(30.0444, 31.2357),
+      );
+      final QiblaController controller = QiblaController(platform: platform);
+      await controller.start();
+
+      await settleHeading(platform, kCairoBearing, accuracy: CompassAccuracy.unreliable);
+      expect(controller.directionTrusted, isFalse);
+      expect(controller.isAligned, isFalse);
+      // الزاوية نفسها لسه محسوبة: دي مش متوقفة على البوصلة.
+      expect(controller.bearing, closeTo(kCairoBearing, 0.01));
+
+      await settleHeading(platform, kCairoBearing, accuracy: CompassAccuracy.low);
+      expect(controller.directionTrusted, isFalse);
+      expect(controller.isAligned, isFalse);
+      controller.dispose();
+    });
+
+    test('«حدّث موقعي» بيجيب قراءة جديدة ويغيّر القبلة مع المكان الجديد', () async {
+      final FakeQiblaPlatform platform = FakeQiblaPlatform(
+        lastKnown: fixAt(30.0444, 31.2357),
+      );
+      final QiblaController controller = QiblaController(platform: platform);
+      await controller.start();
+      expect(controller.bearing, closeTo(kCairoBearing, 0.01));
+      expect(platform.locationRequests, 0);
+
+      // المستخدم سافر: آخر قراءة معروفة بقت لندن.
+      platform.lastKnown = fixAt(51.5074, -0.1278);
+      platform.fresh = fixAt(51.5074, -0.1278);
+      await controller.refreshLocation();
+
+      expect(platform.locationRequests, 1);
+      expect(controller.bearing, closeTo(118.98724251452296, 0.01));
+      expect(controller.distanceKm, greaterThan(3000));
+      controller.dispose();
+    });
+
+    test('لما الموقع يبقى قديم، الرجوع للشاشة بيحدّثه لوحده', () async {
+      final DateTime start = DateTime(2026, 12, 23, 0, 0);
+      DateTime now = start;
+      final FakeQiblaPlatform platform = FakeQiblaPlatform(
+        lastKnown: fixAt(30.0444, 31.2357, at: start),
+      );
+      final QiblaController controller = QiblaController(
+        platform: platform,
+        clock: () => now,
+      );
+      await controller.start();
+      expect(controller.locationIsStale, isFalse);
+      expect(platform.locationRequests, 0);
+
+      now = start.add(const Duration(minutes: 11));
+      expect(controller.locationIsStale, isTrue);
+
+      platform.fresh = fixAt(30.05, 31.24);
+      await controller.refreshIfStale();
+      expect(platform.locationRequests, 1);
+      controller.dispose();
+    });
+
+    test('طلب قراءة جديد فشل: بيفضل على آخر قراءة معروفة مع تنبيه', () async {
+      final FakeQiblaPlatform platform = FakeQiblaPlatform(
+        lastKnown: fixAt(30.0444, 31.2357),
+      );
+      final QiblaController controller = QiblaController(platform: platform);
+      await controller.start();
+
+      await controller.refreshLocation();
+
+      expect(platform.locationRequests, 1);
+      expect(controller.phase, QiblaPhase.ready);
+      expect(controller.notice, QiblaNotice.locationUnavailable);
+      expect(controller.bearing, closeTo(kCairoBearing, 0.01));
+      controller.dispose();
+    });
   });
 
   group('شاشة القبلة', () {
@@ -376,6 +566,79 @@ void main() {
 
       expect(find.text('مفيش بوصلة في الموبايل ده'), findsOneWidget);
       expect(find.textContaining('القبلة ١٣٦°'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('لما الموبايل يتجه على القبلة، الشاشة بتقول كده بوضوح', (
+      WidgetTester tester,
+    ) async {
+      final FakeQiblaPlatform platform = FakeQiblaPlatform(
+        lastKnown: fixAt(30.0444, 31.2357),
+      );
+      await pumpScreen(tester, QiblaScreen(platform: platform));
+      await settleHeadingOnScreen(tester, platform, kCairoBearing);
+
+      expect(find.text('أنت متجه على القبلة'), findsOneWidget);
+      expect(find.text('الاتجاه تقديري دلوقتي'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('لما الموبايل بعيد عن القبلة، بتقول يلف كام درجة وناحية إيه', (
+      WidgetTester tester,
+    ) async {
+      final FakeQiblaPlatform platform = FakeQiblaPlatform(
+        lastKnown: fixAt(30.0444, 31.2357),
+      );
+      await pumpScreen(tester, QiblaScreen(platform: platform));
+
+      platform.emitHeading(90);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('لف الموبايل ٤٥° ناحية اليمين'), findsOneWidget);
+
+      // الموبايل لف الناحية التانية: القبلة على الشمال منه.
+      await settleHeadingOnScreen(tester, platform, kCairoBearing + 50);
+      expect(find.text('لف الموبايل ٥٠° ناحية اليسار'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('قراءة مش موثوقة: الشاشة بتقول إن الاتجاه تقديري ومابتأكدش حاجة', (
+      WidgetTester tester,
+    ) async {
+      final FakeQiblaPlatform platform = FakeQiblaPlatform(
+        lastKnown: fixAt(30.0444, 31.2357),
+      );
+      await pumpScreen(tester, QiblaScreen(platform: platform));
+      await settleHeadingOnScreen(tester, platform, kCairoBearing,
+          accuracy: CompassAccuracy.unreliable);
+
+      expect(find.text('الاتجاه تقديري دلوقتي'), findsOneWidget);
+      expect(find.text('قراءة البوصلة مش موثوقة'), findsOneWidget);
+      expect(find.text('أنت متجه على القبلة'), findsNothing);
+      // الرقم نفسه لسه معروض: هو محسوب من الموقع ومش متأثر بالحساس.
+      expect(find.textContaining('القبلة ١٣٦°'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('زرار «حدّث موقعي» بيجيب قراءة جديدة ويحدّث القبلة', (WidgetTester tester) async {
+      final FakeQiblaPlatform platform = FakeQiblaPlatform(
+        lastKnown: fixAt(30.0444, 31.2357),
+      );
+      await pumpScreen(tester, QiblaScreen(platform: platform));
+      platform.emitHeading(0);
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final Finder button = find.text('حدّث موقعي');
+      await tester.scrollUntilVisible(button, 200, scrollable: find.byType(Scrollable).first);
+      expect(button, findsOneWidget);
+
+      platform.lastKnown = fixAt(51.5074, -0.1278);
+      platform.fresh = fixAt(51.5074, -0.1278);
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(platform.locationRequests, 1);
+      expect(find.textContaining('القبلة ١١٩°'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
   });

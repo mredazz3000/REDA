@@ -76,7 +76,14 @@ class LocationGate {
   final DateTime Function() _clock;
 
   /// بيطلب الموقع مرة واحدة. الصلاحية بتتطلب هنا بس، وقت فتح الشاشة.
-  Future<LocationResult> acquire({Duration timeout = defaultTimeout}) async {
+  ///
+  /// [forceFresh] بيتجاهل آخر قراءة معروفة ويطلب قراءة جديدة من الحساس. شاشة
+  /// القبلة بتستخدمه لما المستخدم يدوس «حدّث موقعي» أو يرجع للشاشة بعد شوية،
+  /// لأنه ممكن يكون اتحرّك من مكانه.
+  Future<LocationResult> acquire({
+    Duration timeout = defaultTimeout,
+    bool forceFresh = false,
+  }) async {
     LocationPermission permission;
     String? problem;
     try {
@@ -91,7 +98,7 @@ class LocationGate {
 
     switch (permission) {
       case LocationPermission.granted:
-        return _fresh(problem, timeout);
+        return _fresh(problem, timeout, forceFresh);
       case LocationPermission.denied:
         return _savedOr(
           LocationOutcome.permissionDenied,
@@ -115,27 +122,41 @@ class LocationGate {
     }
   }
 
-  Future<LocationResult> _fresh(String? problem, Duration timeout) async {
-    LocationFix? fix;
+  Future<LocationResult> _fresh(String? problem, Duration timeout, bool forceFresh) async {
+    LocationFix? cached;
     try {
-      fix = await _platform.lastKnownLocation();
+      cached = await _platform.lastKnownLocation();
     } on QiblaException {
-      fix = null;
+      cached = null;
     }
 
-    final bool fresh = fix != null && _clock().difference(fix.timestamp) < freshEnough;
-    if (!fresh) {
-      try {
-        fix = await _platform.requestLocation(timeout: timeout);
-      } on QiblaException catch (error) {
-        problem = error.message;
-        fix = null;
-      }
+    final bool cacheFresh =
+        cached != null && _clock().difference(cached.timestamp) < freshEnough;
+    if (!forceFresh && cacheFresh) {
+      await _save(cached);
+      return LocationResult(outcome: LocationOutcome.ready, fix: cached, message: problem);
+    }
+
+    LocationFix? fix;
+    try {
+      fix = await _platform.requestLocation(timeout: timeout);
+    } on QiblaException catch (error) {
+      problem = error.message;
+      fix = null;
     }
 
     if (fix != null) {
       await _save(fix);
       return LocationResult(outcome: LocationOutcome.ready, fix: fix, message: problem);
+    }
+    if (forceFresh && cached != null) {
+      // طلبنا قراءة جديدة ومجتش: بنفضل على آخر قراءة معروفة، وبنقول إنها قديمة.
+      return LocationResult(
+        outcome: LocationOutcome.unavailable,
+        fix: cached,
+        usingSaved: true,
+        message: problem ?? 'مقدرناش نحدد موقعك دلوقتي.',
+      );
     }
     return _savedOr(
       LocationOutcome.unavailable,
