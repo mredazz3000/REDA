@@ -46,7 +46,7 @@ class PrayerLocation {
     if (followsDevice) {
       return cityName.isEmpty || cityName == 'موقعك الحالي'
           ? 'موقعك الحالي'
-          : 'موقعك الحالي · $cityName';
+          : 'موقعك الحالي · قرب $cityName';
     }
     return countryName.isEmpty ? cityName : '$cityName · $countryName';
   }
