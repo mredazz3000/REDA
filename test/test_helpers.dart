@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:reda/app/connection_guard.dart';
 import 'package:reda/features/settings/settings_store.dart';
 import 'package:reda/features/shell/root_shell.dart';
 import 'package:reda/main.dart';
@@ -75,4 +76,21 @@ Future<void> tapTab(WidgetTester tester, String label) async {
   await tester.tap(finder);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 250));
+}
+
+/// اتصال وهمي: بيرد بالحالة اللي الاختبار عايزها، وبيسجّل كل سؤال.
+class FakeConnectionProbe implements ConnectionProbe {
+  FakeConnectionProbe(this.kind);
+
+  /// الحالة اللي بيرد بيها دلوقتي. الاختبار يقدر يغيّرها في النص.
+  ConnectionKind kind;
+
+  /// عدد المرات اللي المكتبة سألت فيها عن الاتصال.
+  int checks = 0;
+
+  @override
+  Future<ConnectionKind> check() async {
+    checks++;
+    return kind;
+  }
 }

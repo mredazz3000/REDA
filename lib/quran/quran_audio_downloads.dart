@@ -14,6 +14,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../app/connection_guard.dart';
 import 'quran_audio_api.dart';
 import 'quran_audio_catalogue.dart';
 import 'quran_timings.dart';
@@ -107,13 +108,18 @@ class QuranAudioDownloads extends ChangeNotifier {
     required this.rootDirectory,
     required this.api,
     AudioBytesFetcher? fetcher,
-  }) : _fetcher = fetcher ?? _defaultFetcher;
+    ConnectionProbe? connection,
+  })  : _fetcher = fetcher ?? _defaultFetcher,
+        _connection = connection ?? const DeviceConnectionProbe();
 
   /// المجلد اللي بيتحفظ فيه كل حاجة.
   final Directory rootDirectory;
   /// مصدر التلاوات.
   final QuranAudioApi api;
   final AudioBytesFetcher _fetcher;
+
+  /// اللي بنسأله قبل أي تنزيل: واي فاي، بيانات موبايل، ولا مفيش نت.
+  final ConnectionProbe _connection;
 
   /// سقف المساحة اللي التنزيلات ممكن توصلها قبل ما نرفض.
   static const int capBytes = 1500 * 1024 * 1024;
@@ -124,6 +130,7 @@ class QuranAudioDownloads extends ChangeNotifier {
   final Set<String> _inFlight = <String>{};
   final Map<String, double> _progress = <String, double>{};
   final Map<String, String> _errors = <String, String>{};
+  final Map<String, String> _notices = <String, String>{};
   bool _loaded = false;
 
   bool get isLoaded => _loaded;
@@ -153,6 +160,47 @@ class QuranAudioDownloads extends ChangeNotifier {
   double? progressOf(QuranReciter reciter, int surah) => _progress[_key(reciter, surah)];
 
   String? errorOf(QuranReciter reciter, int surah) => _errors[_key(reciter, surah)];
+
+  /// رسالة عادية (مش خطأ) عن آخر محاولة تنزيل، زي «مفيش تنزيل، محتاجة واي فاي».
+  String? noticeOf(QuranReciter reciter, int surah) => _notices[_key(reciter, surah)];
+
+  /// طلب تنزيل من الواجهة: بيسأل عن نوع الاتصال الأول.
+  ///
+  /// بيرجع [DownloadStart.needsWifi] من غير ما يبدأ أي تنزيل لو الاتصال مش
+  /// واي فاي، والواجهة بتسأل المستخدم ساعتها. مفيش تنزيل على بيانات الموبايل
+  /// غير بـ[downloadOnMobileData].
+  Future<DownloadStart> requestDownload(QuranReciter reciter, int surah) async {
+    final String key = _key(reciter, surah);
+    if (_inFlight.contains(key)) return DownloadStart.busy;
+    final ConnectionKind connection = await _connection.check();
+    if (connection != ConnectionKind.wifi) return DownloadStart.needsWifi;
+    // السؤال حصل حالاً، فالتنزيل بيكمّل من غير ما يسأل تاني.
+    unawaited(download(reciter, surah, allowMobileData: true));
+    return DownloadStart.started;
+  }
+
+  /// تنزيل على بيانات الموبايل، بعد ما المستخدم وافق عليه بنفسه.
+  Future<void> downloadOnMobileData(QuranReciter reciter, int surah) {
+    return download(reciter, surah, allowMobileData: true);
+  }
+
+  /// المستخدم رفض التنزيل على البيانات: مفيش تنزيل، والتلاوة بيفضل مش منزّلة.
+  void declineDownload(QuranReciter reciter, int surah) {
+    final String key = _key(reciter, surah);
+    _notices[key] = 'مفيش تنزيل. التلاوة محتاجة واي فاي، أو موافقة منك على التنزيل بالبيانات.';
+    notifyListeners();
+  }
+
+  /// حجم السورة التقريبي من المصدر، عشان يتقال قبل ما المستخدم يوافق على
+  /// التنزيل على البيانات. بيرجع null لو المصدر ما ردّش.
+  Future<int?> estimatedBytesFor(QuranReciter reciter, int surah) async {
+    try {
+      final SurahAudioInfo info = await api.surahAudio(reciter, surah);
+      return info.bytes;
+    } catch (_) {
+      return null;
+    }
+  }
 
   String _key(QuranReciter reciter, int surah) => '${reciter.code}/$surah';
 
@@ -194,12 +242,28 @@ class QuranAudioDownloads extends ChangeNotifier {
 
   /// ينزّل سورة كاملة (صوت + توقيتات) ويعرض تقدّم.
   ///
+  /// الحماية مش في الشاشة بس: أي تنزيل من غير [allowMobileData] بيتأكد إن
+  /// الاتصال واي فاي، ولو مش كده مفيش تنزيل خالص.
+  ///
   /// بيرمي [QuranAudioException] لو المساحة هتتعدّى الحد أو المصدر رفض.
-  Future<void> download(QuranReciter reciter, int surah) async {
+  Future<void> download(
+    QuranReciter reciter,
+    int surah, {
+    bool allowMobileData = false,
+  }) async {
     final String key = _key(reciter, surah);
     if (_inFlight.contains(key)) return;
+    if (!allowMobileData) {
+      final ConnectionKind connection = await _connection.check();
+      if (connection != ConnectionKind.wifi) {
+        _notices[key] = connectionRefusalMessage(connection, 'التلاوة');
+        notifyListeners();
+        return;
+      }
+    }
     _inFlight.add(key);
     _errors.remove(key);
+    _notices.remove(key);
     _progress[key] = 0;
     notifyListeners();
 
@@ -288,6 +352,7 @@ class QuranAudioDownloads extends ChangeNotifier {
     final String key = _key(reciter, surah);
     final DownloadedRecitation? entry = _entries.remove(key);
     _errors.remove(key);
+    _notices.remove(key);
     if (entry != null) {
       for (final String? path in <String?>[entry.audioPath, entry.timingsPath]) {
         if (path == null) continue;

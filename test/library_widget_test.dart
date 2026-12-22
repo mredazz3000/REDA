@@ -2,17 +2,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reda/app/theme/reda_theme.dart';
 import 'package:reda/library/book_reader_screen.dart';
-import 'package:reda/library/library_connection.dart';
+import 'package:reda/app/connection_guard.dart';
 import 'package:reda/library/library_home_screen.dart';
 import 'package:reda/library/library_models.dart';
 import 'package:reda/library/library_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'library_test_support.dart';
+import 'test_helpers.dart';
 
 /// بيجهّز مخزن مكتبة بمستودع وهمي فوق بيانات المخرجات التجريبية.
 Future<({LibraryStore store, FakeLibraryRepository repository, LibraryBook book})>
-    buildStore({LibraryConnection kind = LibraryConnection.wifi}) async {
+    buildStore({ConnectionKind kind = ConnectionKind.wifi}) async {
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   final LibraryManifest manifest = SamplePipelineOutput.read().manifest;
@@ -243,7 +244,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final ({LibraryStore store, FakeLibraryRepository repository, LibraryBook book})
-        setup = await buildStore(kind: LibraryConnection.mobile);
+        setup = await buildStore(kind: ConnectionKind.mobile);
     await setup.store.load();
 
     await pumpScreen(tester, LibraryHomeScreen(store: setup.store));
@@ -267,7 +268,7 @@ void main() {
 
   testWidgets('الموافقة على البيانات بتنزّل الكتاب', (WidgetTester tester) async {
     final ({LibraryStore store, FakeLibraryRepository repository, LibraryBook book})
-        setup = await buildStore(kind: LibraryConnection.mobile);
+        setup = await buildStore(kind: ConnectionKind.mobile);
     await setup.store.load();
 
     await pumpScreen(tester, LibraryHomeScreen(store: setup.store));
@@ -289,7 +290,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final ({LibraryStore store, FakeLibraryRepository repository, LibraryBook book})
-        setup = await buildStore(kind: LibraryConnection.mobile);
+        setup = await buildStore(kind: ConnectionKind.mobile);
     await setup.store.load();
 
     await pumpScreen(tester, LibraryHomeScreen(store: setup.store));
@@ -313,7 +314,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final ({LibraryStore store, FakeLibraryRepository repository, LibraryBook book})
-        setup = await buildStore(kind: LibraryConnection.unknown);
+        setup = await buildStore(kind: ConnectionKind.unknown);
     await setup.store.load();
 
     await pumpScreen(tester, LibraryHomeScreen(store: setup.store));

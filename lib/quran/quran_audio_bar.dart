@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app/connection_guard.dart';
+import '../app/widgets/mobile_data_prompt.dart';
 import 'quran_audio_catalogue.dart';
 import 'quran_audio_controller.dart';
 import 'quran_audio_downloads.dart';
+import 'quran_downloads_screen.dart' show QuranDownloadsScreen;
 import 'quran_models.dart';
 import 'quran_repository.dart';
 import 'quran_theme.dart';
@@ -28,6 +31,37 @@ class QuranAudioBar extends StatelessWidget {
   final int surah;
   final VoidCallback onPickReciter;
   final VoidCallback onOpenDownloads;
+
+  /// طلب تنزيل التلاوة. لو الاتصال مش واي فاي، مفيش تنزيل غير بعد ما المستخدم
+  /// يوافق على البيانات بنفسه، وحجم السورة بيتقال قبل ما يوافق.
+  Future<void> _startDownload(BuildContext context) async {
+    final QuranReciter reciter = controller.reciter;
+    final DownloadStart start = await downloads.requestDownload(reciter, surah);
+    if (start != DownloadStart.needsWifi || !context.mounted) return;
+
+    final int? bytes = await downloads.estimatedBytesFor(reciter, surah);
+    if (!context.mounted) return;
+    final String size = bytes == null
+        ? 'وحجمها بيظهر في شاشة التنزيلات'
+        : 'وحجمها حوالي ${QuranDownloadsScreen.formatSize(bytes)}';
+    final bool onMobileData = await confirmDownloadOnMobileData(
+      context,
+      rtl: true,
+      headline: 'التلاوة محتاجة واي فاي',
+      details: 'سورة ${repository.meta.surah(surah).name} $size',
+      backgroundColor: kQuranCard,
+      titleColor: kQuranInk,
+      bodyColor: kQuranMuted,
+      confirmColor: kQuranGold,
+      cancelColor: kQuranMuted,
+    );
+    if (!context.mounted) return;
+    if (onMobileData) {
+      await downloads.downloadOnMobileData(reciter, surah);
+    } else {
+      downloads.declineDownload(reciter, surah);
+    }
+  }
 
   /// إجمالي مدة السورة من آخر توقيت آية، لو التوقيت متاح.
   int? get _totalMs {
@@ -103,7 +137,7 @@ class QuranAudioBar extends StatelessWidget {
                     ),
                     _DownloadButton(
                       status: status,
-                      onDownload: () => downloads.download(reciter, surah),
+                      onDownload: () => _startDownload(context),
                       onDelete: () => downloads.delete(reciter, surah),
                     ),
                     IconButton(
@@ -128,6 +162,13 @@ class QuranAudioBar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
+                if (downloads.noticeOf(reciter, surah) != null) ...<Widget>[
+                  Text(
+                    downloads.noticeOf(reciter, surah)!,
+                    style: const TextStyle(color: kQuranMuted, fontSize: 11, height: 1.6),
+                  ),
+                  const SizedBox(height: 4),
+                ],
                 Row(
                   children: <Widget>[
                     if (controller.status == RecitationPlaybackStatus.error)

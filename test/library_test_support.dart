@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:reda/library/library_connection.dart';
 import 'package:reda/library/library_models.dart';
 import 'package:reda/library/library_repository.dart';
 
@@ -145,21 +144,4 @@ Map<String, Map<int, BookVolume>> fakeVolumes(String bookId) {
       ),
     },
   };
-}
-
-/// اتصال وهمي: بيرد بالحالة اللي الاختبار عايزها، وبيسجّل كل سؤال.
-class FakeConnectionProbe implements LibraryConnectionProbe {
-  FakeConnectionProbe(this.kind);
-
-  /// الحالة اللي بيرد بيها دلوقتي. الاختبار يقدر يغيّرها في النص.
-  LibraryConnection kind;
-
-  /// عدد المرات اللي المكتبة سألت فيها عن الاتصال.
-  int checks = 0;
-
-  @override
-  Future<LibraryConnection> check() async {
-    checks++;
-    return kind;
-  }
 }
