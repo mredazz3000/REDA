@@ -305,6 +305,7 @@ class CirclesController extends ChangeNotifier {
   }
 
   /// بيوقف كل الاستماعات.
+  @override
   void dispose() {
     _disposed = true;
     _circleSub?.cancel();
