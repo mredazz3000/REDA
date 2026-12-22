@@ -100,11 +100,49 @@ jobs:
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+      # Publishing is idempotent on purpose: a re-run must not go red because the release
+      # already exists, and a transient GitHub API error must be retried instead of failing
+      # the whole run. Everything before this step is untouched.
       - name: Publish the APK as a release asset
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ steps.app-version.outputs.version }}
-          name: REDA v${{ steps.app-version.outputs.version }}
-          body: Latest working REDA build. Tap app-release.apk below to install.
-          files: build/app/outputs/flutter-apk/app-release.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.app-version.outputs.version }}
+          APK: build/app/outputs/flutter-apk/app-release.apk
+          NOTES: Latest working REDA build. Tap app-release.apk below to install.
+        run: |
+          set -euo pipefail
+
+          # Retries a command that talks to the GitHub API: transient 5xx/network errors
+          # should not turn a good build into a red run.
+          retry() {
+            local attempt=1
+            local max=5
+            until "$@"; do
+              if [ "$attempt" -ge "$max" ]; then
+                echo "::error::Gave up after $attempt attempts: $*"
+                return 1
+              fi
+              echo "Attempt $attempt failed: $* - retrying in $((attempt * 5))s"
+              sleep $((attempt * 5))
+              attempt=$((attempt + 1))
+            done
+          }
+
+          # The release for this tag may already exist, from an earlier run or a manual
+          # publish. Reuse it; only create it when it is missing.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; updating its asset."
+          else
+            # If create fails after having created the release, the next call finds it.
+            retry gh release create "$TAG" --title "REDA $TAG" --notes "$NOTES" || true
+          fi
+
+          # --clobber replaces the asset if it is already there, so re-runs are safe.
+          retry gh release upload "$TAG" "$APK#app-release.apk" --clobber
+
+          echo "### Release $TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Asset: \`app-release.apk\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Tag: \`$TAG\` at \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+          gh release view "$TAG" --json url --jq '" - URL: " + .url' >> "$GITHUB_STEP_SUMMARY"
