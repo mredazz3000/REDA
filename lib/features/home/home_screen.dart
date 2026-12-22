@@ -8,7 +8,6 @@ import '../../app/widgets/feature_state.dart';
 import '../../app/widgets/reda_card.dart';
 import '../../app/widgets/reda_page.dart';
 import '../../app/widgets/section_header.dart';
-import '../guide/guide_screen.dart';
 import '../prayer/prayer_controller.dart';
 import '../prayer/prayer_models.dart';
 import '../prayer/prayer_time.dart';
@@ -66,12 +65,7 @@ class HomeScreen extends StatelessWidget {
                   _PrayerTimesRow(times: times),
                   const SizedBox(height: 22),
                   if (settings.showGuide) ...<Widget>[
-                    _GuideCard(
-                      key: const ValueKey<String>('homeGuideCard'),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => const GuideScreen()),
-                      ),
-                    ),
+                    const _GuideCard(key: ValueKey<String>('homeGuideCard')),
                     const SizedBox(height: 22),
                   ],
                   const SectionHeader(title: 'روابط سريعة'),
@@ -510,14 +504,11 @@ class _PrayerTimesRow extends StatelessWidget {
 }
 
 class _GuideCard extends StatelessWidget {
-  const _GuideCard({super.key, required this.onTap});
-
-  final VoidCallback onTap;
+  const _GuideCard({super.key});
 
   @override
   Widget build(BuildContext context) {
     return RedaCard(
-      onTap: onTap,
       borderColor: RedaColors.gold.withValues(alpha: 0.38),
       gradient: const LinearGradient(
         begin: Alignment.centerRight,
@@ -554,7 +545,6 @@ class _GuideCard extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.chevron_left_rounded, color: RedaColors.muted),
         ],
       ),
     );

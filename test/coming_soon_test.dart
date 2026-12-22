@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:reda/app/widgets/reda_card.dart';
 import 'package:reda/features/circles/circles_screen.dart';
+import 'package:reda/features/more/more_screen.dart';
 import 'package:reda/features/fajr/fajr_screen.dart';
-import 'package:reda/features/guide/guide_screen.dart';
 import 'package:reda/features/mosques/mosque_screen.dart';
 import 'package:reda/features/wallpapers/wallpaper_screen.dart';
 import 'package:reda/features/qibla/qibla_screen.dart';
@@ -138,17 +139,47 @@ void main() {
     await disposeReda(tester);
   });
 
-  testWidgets('مرشدك رضا: المكان محجوز، والشخصية مش معروضة كإنها جاهزة', (
+  testWidgets('مرشدك رضا: «قريبًا» بس، ومفيش أي شاشة بتفتح وراه', (
     WidgetTester tester,
   ) async {
     await pumpReda(tester);
-    await tester.tap(find.byKey(const ValueKey<String>('homeGuideCard')));
+
+    // في الرئيسية: البطاقة ظاهرة بشارة «قريبًا» لوحدها.
+    final Finder homeCard = find.byKey(const ValueKey<String>('homeGuideCard'));
+    expect(homeCard, findsOneWidget);
+    expect(
+      find.descendant(of: homeCard, matching: find.text('قريبًا')),
+      findsOneWidget,
+    );
+
+    // والضغط عليها مش بيفتح أي حاجة.
+    await tester.tap(homeCard);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
+    expect(homeCard, findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
 
-    expect(find.byType(GuideScreen), findsOneWidget);
-    expect(find.text('المكان ده محجوز للمرشد'), findsOneWidget);
-    expect(find.text('قريبًا'), findsWidgets);
+    // ونفس الحاجة في «المزيد»: العنصر ظاهر، والضغط مش بيفتح شاشة.
+    await tapTab(tester, 'المزيد');
+    final Finder moreItem = find.descendant(
+      of: find.byType(MoreScreen),
+      matching: find.text('مرشدك رضا'),
+    );
+    expect(moreItem, findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+    expect(
+      find.descendant(
+        of: find.ancestor(of: moreItem, matching: find.byType(RedaCard)),
+        matching: find.text('قريبًا'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(moreItem);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(moreItem, findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
 
     await disposeReda(tester);
   });
