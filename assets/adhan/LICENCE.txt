@@ -1,7 +1,20 @@
-تسجيل الأذان المدمج في التطبيق
-================================
+تسجيلات الأذان المدمجة في التطبيق
+==================================
 
-الملف: adhan.mp3
+كل ملف هنا متحمّل مع التطبيق، وكل واحد مكتوب جنبه في الشاشة رخصته.
+مفيش تسجيل دخل التطبيق من غير رخصة مكتوبة ومصدر معروف.
+
+الملفات:
+
+١) adhan.mp3 — أذان عاقب عزيز (الصوت الأساسي)
+٢) adhan_asim.mp3 — أذان عاصم جاويد
+٣) adhan_isaac.ogg — تسجيل إسحاق أيوديلي
+٤) adhan_fajr.mp3 — أذان الفجر من الدوحة (فيه «الصلاة خير من النوم»)
+
+
+────────────────────────────────────────────────────────
+١) adhan.mp3
+────────────────────────────────────────────────────────
 
 المصدر: ويكيميديا كومنز
 https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3
@@ -21,7 +34,101 @@ https://creativecommons.org/publicdomain/zero/1.0/
   for commercial purposes, all without asking permission.
 
 الملف الأصلي: MP3، ٤٤١٠٠ هرتز، ستيريو، ١٣٤ كيلوبت/ثانية، ١٬٤٤٨٬٢٩٤ بايت، ١:٢٦ دقيقة.
-الملف هنا منسوخ كما هو بدون أي تعديل، عشان الرخصة تفضل واضحة.
+الملف هنا منسوخ كما هو بدون أي تعديل.
 
-ليه الملف ده بالتحديد: هو التسجيل الوحيد اللي لقيناه برخصة مفتوحة
-من غير أي شروط (لا نسبة، ولا منع استخدام تجاري، ولا مشاركة بالمثل).
+
+────────────────────────────────────────────────────────
+٢) adhan_asim.mp3
+────────────────────────────────────────────────────────
+
+المصدر: أرشيف الإنترنت
+https://archive.org/details/icr-friday-prayer-2nd-adhan-17th-may-2024-9th-dhul-qadah-1445-by-asim-javed
+
+العنوان على الأرشيف: «ICR Friday Prayer 2nd Adhan 17th May 2024 9th Dhul Qadah
+1445 By Asim Javed». الأذان برفع المؤذن عاصم جاويد (Asim Javed)، وهو نفسه
+اللي رفع التسجيل (creator على الصفحة: Asim Javed)، بتاريخ ١٧ مايو ٢٠٢٤.
+
+الرخصة: CC0 1.0 Universal (إهداء إلى الملكية العامة).
+https://creativecommons.org/publicdomain/zero/1.0/
+
+نص الرخصة كما هو على صفحة العنصر (licenseurl):
+
+  https://creativecommons.org/publicdomain/zero/1.0/
+
+ونص الإهداء نفسه زي اللي فوق في الملف الأول: إهداء العمل إلى الملكية العامة
+والتنازل عن كل الحقوق، مع السماح بالنسخ والتعديل والتوزيع والأداء، حتى
+لأغراض تجارية، من غير طلب إذن.
+
+الملف الأصلي: MP3، ٤٤١٠٠ هرتز، ستيريو، ٧٤١٬٣٨٣ بايت، ١:١٥ دقيقة.
+الملف هنا منسوخ كما هو بدون أي تعديل.
+
+
+────────────────────────────────────────────────────────
+٣) adhan_isaac.ogg
+────────────────────────────────────────────────────────
+
+المصدر: ويكيميديا كومنز
+https://commons.wikimedia.org/wiki/File:Call_to_prayer.ogg
+
+الرافع: Isaacayodele32، بتاريخ ٢٩ أبريل ٢٠٢٦، ومصدره «عمل خاص» (Own work)،
+والملف مرفوع ضمن مسابقة «ويكي تهوى إفريقيا ٢٠٢٦» (نيجيريا).
+
+الرخصة: Creative Commons Attribution-ShareAlike 4.0 International.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+نص الرخصة كما هو على صفحة الملف:
+
+  This file is licensed under the Creative Commons Attribution-Share Alike 4.0
+  International license.
+
+  You are free:
+  - to share – to copy, distribute and transmit the work
+  - to remix – to adapt the work
+  Under the following conditions:
+  - attribution – You must give appropriate credit, provide a link to the
+    license, and indicate if changes were made. You may do so in any reasonable
+    manner, but not in any way that suggests the licensor endorses you or your
+    use.
+  - share alike – If you remix, transform, or build upon the material, you must
+    distribute your contributions under the same or compatible license as the
+    original.
+
+النسبة (Attribution): التسجيل لإسحاق أيوديلي (Isaacayodele32)، رخصة CC BY-SA 4.0،
+من ويكيميديا كومنز، والرابط فوق. النسبة مكتوبة في الشاشة جنب الصوت نفسه.
+
+الملف الأصلي: Ogg Vorbis، ٤٨٠٠٠ هرتز، ستيريو، ٦٢٥٬٤٨٤ بايت، ١:٠٥ دقيقة.
+الملف هنا منسوخ كما هو بدون أي تعديل (مفيش أي تغيير في الصوت).
+
+
+────────────────────────────────────────────────────────
+٤) adhan_fajr.mp3
+────────────────────────────────────────────────────────
+
+المصدر: أرشيف الإنترنت
+https://archive.org/details/adhan.recordings.from.doha.qatar
+
+العنوان على الأرشيف: «Adhan Recordings from Doha, Qatar». وصف العنصر:
+«Recorded between 2013 and 2014» — يعني الرافع هو اللي سجّل الملفات دي في الدوحة.
+الملف الأصلي اسمه Adhan_Doha_Qatar_01_Fajr_Adhan.mp3، ومدته ٣:٣٧ دقيقة.
+
+الرخصة: Public Domain Mark 1.0 Universal.
+https://creativecommons.org/publicdomain/mark/1.0/
+
+نص الرخصة كما هو على موقع Creative Commons:
+
+  This work has been identified as being free of known restrictions under
+  copyright law, including all related and neighboring rights.
+
+  You can copy, modify, distribute and perform the work, even for commercial
+  purposes, all without asking permission.
+
+ملاحظة على الرخصة: الصفحة عليها «Public Domain Mark 1.0»، وهي علامة إن العمل
+مفيهوش قيود حقوق معروفة، مش إهداء CC0. الرافع هو اللي سجّل الملفات ورفعها
+بالعلامة دي، فمفيش حد تاني بيدّعي حق عليها.
+
+التعديل اللي حصل: الملف الأصلي ٣:٣٧ دقيقة، وآخر ٥١ ثانية فيه ضوضاء شارع
+بعد ما الأذان خلص. قصينا الملف عند ٢:٤٦ دقيقة، عند آخر لحظة سكوت بعد آخر
+جملة («لا إله إلا الله»)، من غير أي تغيير في الصوت نفسه (قص بس، من غير
+إعادة ترميز). عشان كده الملف هنا اسمه adhan_fajr.mp3 ومش نفس اسم الأصل.
+
+الملف اللي في التطبيق: MP3، ٤٤١٠٠ هرتز، مونو، ٢٬٢١٥٬١٢٩ بايت، ٢:٤٦ دقيقة.

@@ -23,6 +23,7 @@ object AdhanNotifier {
     private const val CHANNEL_QUIET = "adhan_quiet"
     const val NOTIFICATION_PLAYING = 7501
     private const val NOTIFICATION_QUIET = 7502
+    private const val NOTIFICATION_NOTICE = 7503
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -98,6 +99,27 @@ object AdhanNotifier {
             .setContentIntent(openApp(context))
             .build()
         manager.notify(NOTIFICATION_QUIET, notification)
+    }
+
+    /** إشعار بدون صوت بنص من عندنا: الأذان مشتغلش، أو الصوت اتغيّر. */
+    fun showNotice(context: Context, name: String, text: String) {
+        ensureChannels(context)
+        if (!canNotify(context)) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+        val notification = NotificationCompat.Builder(context, CHANNEL_QUIET)
+            .setSmallIcon(R.drawable.ic_fajr_alarm)
+            .setContentTitle("حان وقت $name")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setContentIntent(openApp(context))
+            .build()
+        manager.notify(NOTIFICATION_NOTICE, notification)
     }
 
     fun cancel(context: Context) {

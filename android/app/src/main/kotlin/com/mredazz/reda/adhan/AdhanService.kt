@@ -37,21 +37,33 @@ class AdhanService : Service() {
         const val EXTRA_PRAYER = "prayer"
         const val EXTRA_NAME = "name"
         const val EXTRA_RING_THROUGH = "ringThrough"
+        const val EXTRA_VOICE = "voice"
 
-        private const val ASSET_PATH = "flutter_assets/assets/adhan/adhan.mp3"
         private const val MAX_PLAYBACK_MS = 5 * 60 * 1000L
 
         @Volatile
         private var playing = false
 
+        @Volatile
+        private var playingVoice: String? = null
+
         fun isPlaying(): Boolean = playing
 
-        fun play(context: Context, prayer: String, name: String, ringThrough: Boolean) {
+        fun currentVoice(): String? = playingVoice
+
+        fun play(
+            context: Context,
+            prayer: String,
+            name: String,
+            ringThrough: Boolean,
+            voice: String,
+        ) {
             val intent = Intent(context, AdhanService::class.java)
                 .setAction(ACTION_PLAY)
                 .putExtra(EXTRA_PRAYER, prayer)
                 .putExtra(EXTRA_NAME, name)
                 .putExtra(EXTRA_RING_THROUGH, ringThrough)
+                .putExtra(EXTRA_VOICE, voice)
             try {
                 androidx.core.content.ContextCompat.startForegroundService(context, intent)
             } catch (error: Exception) {
@@ -75,6 +87,8 @@ class AdhanService : Service() {
     private var focusRequest: AudioFocusRequest? = null
     private var previousInterruptionFilter: Int? = null
     private var ringThrough = false
+    private var voice = AdhanAssets.DEFAULT
+    private var prayerName = ""
     private var stopping = false
     private val handler = Handler(Looper.getMainLooper())
 
@@ -87,7 +101,9 @@ class AdhanService : Service() {
         }
         val prayer = intent?.getStringExtra(EXTRA_PRAYER) ?: ""
         val name = intent?.getStringExtra(EXTRA_NAME) ?: prayer
+        prayerName = name
         ringThrough = intent?.getBooleanExtra(EXTRA_RING_THROUGH, false) ?: false
+        voice = AdhanAssets.normalize(intent?.getStringExtra(EXTRA_VOICE))
 
         ServiceCompat.startForeground(
             this,
@@ -115,23 +131,24 @@ class AdhanService : Service() {
             prepareSource(mediaPlayer)
             mediaPlayer.setOnCompletionListener { finish() }
             mediaPlayer.setOnErrorListener { _, _, _ ->
-                finish()
+                failPlayback()
                 true
             }
             mediaPlayer.prepare()
             mediaPlayer.start()
             player = mediaPlayer
             playing = true
+            playingVoice = voice
             handler.postDelayed({ finish() }, MAX_PLAYBACK_MS)
         } catch (error: Exception) {
-            finish()
+            failPlayback()
         }
     }
 
     /** الملف مدمج في التطبيق، فمفيش أي اعتماد على النت أو على تنزيل. */
     private fun prepareSource(mediaPlayer: MediaPlayer) {
         val descriptor: AssetFileDescriptor? = try {
-            assets.openFd(ASSET_PATH)
+            assets.openFd(voice)
         } catch (error: Exception) {
             null
         }
@@ -142,13 +159,30 @@ class AdhanService : Service() {
             return
         }
         // لو النظام ضغط الملف جوه الـAPK، بننسخه لملف مؤقت مرة واحدة.
-        val cached = File(cacheDir, "adhan.mp3")
+        val cached = File(cacheDir, voice.substringAfterLast('/'))
         if (!cached.exists() || cached.length() == 0L) {
-            assets.open(ASSET_PATH).use { input ->
+            assets.open(voice).use { input ->
                 cached.outputStream().use { output -> input.copyTo(output) }
             }
         }
         mediaPlayer.setDataSource(cached.absolutePath)
+    }
+
+    /**
+     * الصوت مشتغلش: بنقفل بهدوء، وبنقول للمستخدم إن الصلاة دخلت وإن الأذان
+     * مشتغلش — مش بنبدّل صوت تاني من غير ما نقول.
+     */
+    private fun failPlayback() {
+        try {
+            AdhanNotifier.showNotice(
+                this,
+                prayerName,
+                "الأذان مشتغلش: ملف الصوت مش موجود في التطبيق. جرّب تختار صوت تاني من شاشة الأذان.",
+            )
+        } catch (error: Exception) {
+            // مفيش صلاحية إشعارات: مفيش حاجة تانية نقولها.
+        }
+        finish()
     }
 
     private fun audioAttributes(): AudioAttributes {
@@ -249,6 +283,7 @@ class AdhanService : Service() {
         }
         player = null
         playing = false
+        playingVoice = null
         abandonAudioFocus()
         restoreDnd()
         releaseWakeLock()
@@ -269,6 +304,7 @@ class AdhanService : Service() {
             }
             player = null
             playing = false
+            playingVoice = null
             abandonAudioFocus()
             restoreDnd()
             releaseWakeLock()

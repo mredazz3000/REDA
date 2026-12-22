@@ -26,13 +26,14 @@ class AdhanReceiver : BroadcastReceiver() {
         val prayer = intent.getStringExtra(AdhanScheduler.EXTRA_PRAYER) ?: return
         val name = intent.getStringExtra(AdhanScheduler.EXTRA_NAME) ?: prayer
         val ringThrough = AdhanScheduler.ringThroughSilent(context)
+        val voice = AdhanAssets.normalize(intent.getStringExtra(AdhanScheduler.EXTRA_VOICE))
 
         val shouldSound = ringThrough || (!isSilent(context) && !isDoNotDisturb(context))
         if (!shouldSound) {
             AdhanNotifier.showQuiet(context, prayer, name)
             return
         }
-        AdhanService.play(context, prayer, name, ringThrough)
+        AdhanService.play(context, prayer, name, ringThrough, voice)
     }
 
     private fun isSilent(context: Context): Boolean {

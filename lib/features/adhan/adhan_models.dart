@@ -6,6 +6,7 @@ class AdhanSlot {
     required this.prayer,
     required this.name,
     required this.at,
+    this.voice = '',
   });
 
   /// Fajr أو Dhuhr أو Asr أو Maghrib أو Isha، زي مفاتيح المواقيت.
@@ -16,10 +17,22 @@ class AdhanSlot {
 
   final DateTime at;
 
+  /// مسار الصوت اللي هيشتغل في الأذان ده جوه أصول التطبيق. بيتحفظ مع
+  /// الأذان نفسه، عشان كل صلاة تشتغل بالصوت اللي اتسجلت بيه.
+  final String voice;
+
+  AdhanSlot copyWith({String? voice}) => AdhanSlot(
+        prayer: prayer,
+        name: name,
+        at: at,
+        voice: voice ?? this.voice,
+      );
+
   Map<String, Object?> toMap() => <String, Object?>{
         'prayer': prayer,
         'name': name,
         'at': at.millisecondsSinceEpoch,
+        'voice': voice,
       };
 
   static AdhanSlot? fromMap(Object? raw) {
@@ -31,11 +44,12 @@ class AdhanSlot {
       prayer: prayer,
       name: raw['name'] is String ? raw['name'] as String : prayer,
       at: DateTime.fromMillisecondsSinceEpoch(at.toInt()),
+      voice: raw['voice'] is String ? raw['voice'] as String : '',
     );
   }
 
   @override
-  String toString() => 'AdhanSlot($prayer, $at)';
+  String toString() => 'AdhanSlot($prayer, $at, $voice)';
 }
 
 /// حالة الأذان زي ما هي على الجهاز دلوقتي.
@@ -51,6 +65,7 @@ class AdhanStatus {
     this.nextAt,
     this.nextPrayer,
     this.playing = false,
+    this.playingVoice,
   });
 
   /// المستخدم فعّل الأذان من جوه التطبيق.
@@ -75,6 +90,9 @@ class AdhanStatus {
   final DateTime? nextAt;
   final String? nextPrayer;
   final bool playing;
+
+  /// مسار الصوت اللي شغال دلوقتي، عشان الشاشة تعرف أي صوت توقف.
+  final String? playingVoice;
 
   bool get scheduled => scheduledCount > 0;
 
@@ -104,6 +122,8 @@ class AdhanStatus {
       nextAt: next is num ? DateTime.fromMillisecondsSinceEpoch(next.toInt()) : null,
       nextPrayer: raw['nextPrayer'] is String ? raw['nextPrayer'] as String : null,
       playing: raw['playing'] == true,
+      playingVoice:
+          raw['playingVoice'] is String ? raw['playingVoice'] as String : null,
     );
   }
 }

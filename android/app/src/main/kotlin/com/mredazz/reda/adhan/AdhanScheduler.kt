@@ -25,6 +25,7 @@ object AdhanScheduler {
     const val EXTRA_PRAYER = "prayer"
     const val EXTRA_NAME = "name"
     const val EXTRA_AT = "at"
+    const val EXTRA_VOICE = "voice"
 
     private const val KEY_ENABLED = "enabled"
     private const val KEY_RING_THROUGH_SILENT = "ringThroughSilent"
@@ -72,15 +73,17 @@ object AdhanScheduler {
             if (at <= now) continue
             val prayer = slot["prayer"] as? String ?: continue
             val name = slot["name"] as? String ?: prayer
+            val voice = AdhanAssets.normalize(slot["voice"] as? String)
             manager.setAlarmClock(
                 AlarmManager.AlarmClockInfo(at, showIntent(context)),
-                fireIntent(context, index, prayer, name, at),
+                fireIntent(context, index, prayer, name, at, voice),
             )
             stored.put(
                 JSONObject()
                     .put("prayer", prayer)
                     .put("name", name)
-                    .put("at", at),
+                    .put("at", at)
+                    .put("voice", voice),
             )
             index++
         }
@@ -126,6 +129,7 @@ object AdhanScheduler {
                         "prayer" to prayer,
                         "name" to item.optString("name", prayer),
                         "at" to item.optLong("at", 0L),
+                        "voice" to item.optString("voice", AdhanAssets.DEFAULT),
                     ),
                 )
             }
@@ -176,6 +180,7 @@ object AdhanScheduler {
         prayer: String,
         name: String,
         at: Long,
+        voice: String,
     ): PendingIntent = PendingIntent.getBroadcast(
         context,
         REQUEST_BASE + index,
@@ -184,7 +189,8 @@ object AdhanScheduler {
             .setData(Uri.parse("reda://adhan/$index"))
             .putExtra(EXTRA_PRAYER, prayer)
             .putExtra(EXTRA_NAME, name)
-            .putExtra(EXTRA_AT, at),
+            .putExtra(EXTRA_AT, at)
+            .putExtra(EXTRA_VOICE, voice),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
