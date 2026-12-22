@@ -43,9 +43,8 @@ class AdhanController extends ChangeNotifier {
   bool get enabled => _settings.adhanEnabled;
   bool get ringThroughSilent => _settings.adhanRingThroughSilent;
 
-  /// الصوت المختار، وأذان الفجر لوحده.
+  /// الصوت المختار.
   AdhanVoice get voice => adhanVoiceFor(_settings.adhanVoiceId);
-  bool get fajrVoiceEnabled => _settings.adhanFajrVoice;
 
   /// الأذان متضبط فعلاً: مفعّل، الإشعارات مسموحة، وفيه أذان مسجّل في النظام.
   bool get armed =>
@@ -194,14 +193,6 @@ class AdhanController extends ChangeNotifier {
     _notify();
   }
 
-  /// أذان الفجر لوحده. نفس الفكرة: إعادة تسجيل عشان الصلاة الجاية تبقى صح.
-  Future<void> setFajrVoice(bool value) async {
-    if (_disposed) return;
-    await _settings.setAdhanFajrVoice(value);
-    if (enabled) await _scheduleQuietly();
-    _notify();
-  }
-
   Future<void> stopPlayback() async {
     if (_disposed) return;
     try {
@@ -251,7 +242,6 @@ class AdhanController extends ChangeNotifier {
     final List<AdhanSlot> slots = adhanSlotsWithVoices(
       source.slotsFrom(_clock()),
       voiceId: _settings.adhanVoiceId,
-      fajrVoice: _settings.adhanFajrVoice,
     );
     if (slots.isEmpty) {
       _problem = 'مش عارفين نحسب مواقيت الصلاة على الجهاز دلوقتي، '
@@ -326,7 +316,6 @@ class AdhanRuntime {
       final List<AdhanSlot> slots = adhanSlotsWithVoices(
         source.slotsFrom(now),
         voiceId: settings.adhanVoiceId,
-        fajrVoice: settings.adhanFajrVoice,
       );
       if (slots.isEmpty) return;
       await (platform ?? MethodChannelAdhanPlatform()).schedule(

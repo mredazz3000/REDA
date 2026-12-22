@@ -52,7 +52,6 @@ flutter:
     - assets/adhan/adhan.mp3
     - assets/adhan/adhan_asim.mp3
     - assets/adhan/adhan_isaac.ogg
-    - assets/adhan/adhan_fajr.mp3
     - assets/adhan/LICENCE.txt
 
   fonts:

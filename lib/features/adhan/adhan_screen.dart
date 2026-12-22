@@ -409,8 +409,6 @@ class _VoicesCard extends StatelessWidget {
                   : () => controller.previewVoice(kAdhanVoices[i]),
             ),
           ],
-          const SizedBox(height: 14),
-          _FajrVoiceBlock(controller: controller),
         ],
       ),
     );
@@ -484,104 +482,6 @@ class _VoiceRow extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// أذان الفجر: تسجيل فيه «الصلاة خير من النوم»، أو نفس الصوت المختار.
-class _FajrVoiceBlock extends StatelessWidget {
-  const _FajrVoiceBlock({required this.controller});
-
-  final AdhanController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final bool on = controller.fajrVoiceEnabled;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        color: RedaColors.bgDeep.withValues(alpha: 0.45),
-        border: Border.all(color: RedaColors.gold.withValues(alpha: 0.2)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              const Icon(Icons.wb_twilight_rounded, color: RedaColors.gold, size: 18),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'أذان الفجر لوحده',
-                  style: TextStyle(
-                    color: RedaColors.ink,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              Switch(
-                key: const ValueKey<String>('adhan-fajr-voice'),
-                value: on,
-                onChanged: controller.busy
-                    ? null
-                    : (bool value) {
-                        controller.setFajrVoice(value);
-                      },
-                activeThumbColor: kOnGold,
-                activeTrackColor: RedaColors.gold,
-                inactiveThumbColor: RedaColors.muted,
-                inactiveTrackColor: RedaColors.greenDeep,
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'الفجر له أذان مختلف: فيه «الصلاة خير من النوم» بعد «حي على الفلاح»، '
-            'وده اللي بيتقال في الفجر. لو قفلت الخيار ده، الفجر هيرن بنفس الصوت '
-            'المختار فوق.',
-            style: TextStyle(color: RedaColors.muted, fontSize: 12, height: 1.8),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  '${kAdhanVoiceFajr.name} · ${kAdhanVoiceFajr.length}\n'
-                  '${kAdhanVoiceFajr.licence}',
-                  style: const TextStyle(
-                    color: RedaColors.muted,
-                    fontSize: 11,
-                    height: 1.7,
-                  ),
-                ),
-              ),
-              IconButton(
-                onPressed: controller.busy
-                    ? null
-                    : () => controller.previewVoice(kAdhanVoiceFajr),
-                tooltip: controller.isVoicePlaying(kAdhanVoiceFajr) ? 'إيقاف' : 'اسمع',
-                icon: Icon(
-                  controller.isVoicePlaying(kAdhanVoiceFajr)
-                      ? Icons.stop_rounded
-                      : Icons.play_arrow_rounded,
-                  color: controller.isVoicePlaying(kAdhanVoiceFajr)
-                      ? RedaColors.goldBright
-                      : RedaColors.gold,
-                ),
-              ),
-            ],
-          ),
-          if (!on) ...<Widget>[
-            const SizedBox(height: 4),
-            const Text(
-              'دلوقتي: الفجر هياخد نفس الصوت المختار، ومش هيبقى فيه «الصلاة خير من النوم».',
-              style: TextStyle(color: RedaColors.muted, fontSize: 11.5, height: 1.7),
-            ),
-          ],
-        ],
       ),
     );
   }

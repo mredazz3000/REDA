@@ -66,16 +66,6 @@ const AdhanVoice kAdhanVoiceIsaac = AdhanVoice(
   length: '١:٠٥',
 );
 
-/// أذان الفجر من الدوحة: فيه «الصلاة خير من النوم» بعد «حي على الفلاح»،
-/// فهو للفجر بس.
-const AdhanVoice kAdhanVoiceFajr = AdhanVoice(
-  id: 'doha_fajr',
-  name: 'أذان الفجر — الدوحة',
-  asset: 'assets/adhan/adhan_fajr.mp3',
-  licence: 'Public Domain Mark 1.0 — أرشيف الإنترنت',
-  length: '٢:٤٦',
-);
-
 /// الأصوات اللي المستخدم بيختار منها للصلوات الخمس.
 const List<AdhanVoice> kAdhanVoices = <AdhanVoice>[
   kAdhanVoiceAaqib,
@@ -92,23 +82,16 @@ AdhanVoice adhanVoiceFor(String? id) {
   return kAdhanVoiceAaqib;
 }
 
-/// بيحط الصوت على كل أذان قبل ما يتسجّل في النظام.
+/// بيحط الصوت المختار على كل أذان قبل ما يتسجّل في النظام.
 ///
-/// الفجر بياخد تسجيل الفجر لو الخيار مفعّل، وغيره بياخد الصوت المختار.
 /// المسار بيتحفظ مع كل أذان، فلو المستخدم غيّر صوته بعدين، إعادة التسجيل
 /// هي اللي بتغيّر الأذانات الجاية — والنظام مش بيشغّل صوت تاني من نفسه.
 List<AdhanSlot> adhanSlotsWithVoices(
   List<AdhanSlot> slots, {
   required String voiceId,
-  required bool fajrVoice,
 }) {
-  final String normal = adhanVoiceFor(voiceId).bundledAsset;
-  final String fajr = kAdhanVoiceFajr.bundledAsset;
+  final String voice = adhanVoiceFor(voiceId).bundledAsset;
   return slots
-      .map(
-        (AdhanSlot slot) => slot.copyWith(
-          voice: (fajrVoice && slot.prayer == 'Fajr') ? fajr : normal,
-        ),
-      )
+      .map((AdhanSlot slot) => slot.copyWith(voice: voice))
       .toList(growable: false);
 }

@@ -9,7 +9,6 @@
 ١) adhan.mp3 — أذان عاقب عزيز (الصوت الأساسي)
 ٢) adhan_asim.mp3 — أذان عاصم جاويد
 ٣) adhan_isaac.ogg — تسجيل إسحاق أيوديلي
-٤) adhan_fajr.mp3 — أذان الفجر من الدوحة (فيه «الصلاة خير من النوم»)
 
 
 ────────────────────────────────────────────────────────
@@ -98,37 +97,3 @@ https://creativecommons.org/licenses/by-sa/4.0/
 
 الملف الأصلي: Ogg Vorbis، ٤٨٠٠٠ هرتز، ستيريو، ٦٢٥٬٤٨٤ بايت، ١:٠٥ دقيقة.
 الملف هنا منسوخ كما هو بدون أي تعديل (مفيش أي تغيير في الصوت).
-
-
-────────────────────────────────────────────────────────
-٤) adhan_fajr.mp3
-────────────────────────────────────────────────────────
-
-المصدر: أرشيف الإنترنت
-https://archive.org/details/adhan.recordings.from.doha.qatar
-
-العنوان على الأرشيف: «Adhan Recordings from Doha, Qatar». وصف العنصر:
-«Recorded between 2013 and 2014» — يعني الرافع هو اللي سجّل الملفات دي في الدوحة.
-الملف الأصلي اسمه Adhan_Doha_Qatar_01_Fajr_Adhan.mp3، ومدته ٣:٣٧ دقيقة.
-
-الرخصة: Public Domain Mark 1.0 Universal.
-https://creativecommons.org/publicdomain/mark/1.0/
-
-نص الرخصة كما هو على موقع Creative Commons:
-
-  This work has been identified as being free of known restrictions under
-  copyright law, including all related and neighboring rights.
-
-  You can copy, modify, distribute and perform the work, even for commercial
-  purposes, all without asking permission.
-
-ملاحظة على الرخصة: الصفحة عليها «Public Domain Mark 1.0»، وهي علامة إن العمل
-مفيهوش قيود حقوق معروفة، مش إهداء CC0. الرافع هو اللي سجّل الملفات ورفعها
-بالعلامة دي، فمفيش حد تاني بيدّعي حق عليها.
-
-التعديل اللي حصل: الملف الأصلي ٣:٣٧ دقيقة، وآخر ٥١ ثانية فيه ضوضاء شارع
-بعد ما الأذان خلص. قصينا الملف عند ٢:٤٦ دقيقة، عند آخر لحظة سكوت بعد آخر
-جملة («لا إله إلا الله»)، من غير أي تغيير في الصوت نفسه (قص بس، من غير
-إعادة ترميز). عشان كده الملف هنا اسمه adhan_fajr.mp3 ومش نفس اسم الأصل.
-
-الملف اللي في التطبيق: MP3، ٤٤١٠٠ هرتز، مونو، ٢٬٢١٥٬١٢٩ بايت، ٢:٤٦ دقيقة.

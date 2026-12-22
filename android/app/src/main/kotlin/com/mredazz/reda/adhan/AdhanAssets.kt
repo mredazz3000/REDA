@@ -15,15 +15,10 @@ object AdhanAssets {
         DEFAULT,
         "flutter_assets/assets/adhan/adhan_asim.mp3",
         "flutter_assets/assets/adhan/adhan_isaac.ogg",
-        "flutter_assets/assets/adhan/adhan_fajr.mp3",
     )
 
     fun isKnown(path: String?): Boolean = path != null && KNOWN.contains(path)
 
     /** بيرجّع مسار معروف، أو الافتراضي لو المسار مش من القايمة. */
     fun normalize(path: String?): String = if (isKnown(path)) path!! else DEFAULT
-
-    /** هل ده بديل اضطراري لصوت المستخدم؟ */
-    fun isFallback(requested: String?, used: String): Boolean =
-        isKnown(requested).not() && used == DEFAULT
 }

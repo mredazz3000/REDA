@@ -14,7 +14,6 @@ class SettingsStore extends ChangeNotifier {
   static const String _adhanEnabledKey = 'settings.adhanEnabled';
   static const String _adhanRingThroughSilentKey = 'settings.adhanRingThroughSilent';
   static const String _adhanVoiceKey = 'settings.adhanVoice.v1';
-  static const String _adhanFajrVoiceKey = 'settings.adhanFajrVoice.v1';
 
   final SharedPreferences _prefs;
   PrayerLocation _prayerLocation;
@@ -32,9 +31,6 @@ class SettingsStore extends ChangeNotifier {
   /// معرّف صوت الأذان اللي المستخدم اختاره (شوف adhan_voices.dart).
   String get adhanVoiceId => _prefs.getString(_adhanVoiceKey) ?? 'aaqib';
 
-  /// الفجر له أذان مختلف فيه «الصلاة خير من النوم».
-  bool get adhanFajrVoice => _prefs.getBool(_adhanFajrVoiceKey) ?? true;
-
   Future<void> setAdhanEnabled(bool value) async {
     await _prefs.setBool(_adhanEnabledKey, value);
     notifyListeners();
@@ -50,10 +46,6 @@ class SettingsStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setAdhanFajrVoice(bool value) async {
-    await _prefs.setBool(_adhanFajrVoiceKey, value);
-    notifyListeners();
-  }
 
   Future<void> setShowGuide(bool value) async {
     await _prefs.setBool(_showGuideKey, value);

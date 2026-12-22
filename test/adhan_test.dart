@@ -305,7 +305,7 @@ void main() {
       expect(controller.armed, isFalse);
     });
 
-    test('الصوت المختار بيتسجل مع كل صلاة، والفجر بياخد أذان الفجر', () async {
+    test('الصوت المختار بيتسجل مع كل صلاة', () async {
       final SettingsStore settings = await store();
       final FakeAdhanPlatform platform = FakeAdhanPlatform();
       final AdhanController controller = AdhanController(
@@ -316,17 +316,10 @@ void main() {
       );
 
       await controller.setEnabled(true);
-      // الفجر لوحده من أول مرة، والباقي على الصوت الافتراضي.
       expect(
-        platform.lastSlots
-            .where((AdhanSlot slot) => slot.prayer != 'Fajr')
-            .every((AdhanSlot slot) => slot.voice == kAdhanVoiceAaqib.bundledAsset),
-        isTrue,
-      );
-      expect(
-        platform.lastSlots
-            .where((AdhanSlot slot) => slot.prayer == 'Fajr')
-            .every((AdhanSlot slot) => slot.voice == kAdhanVoiceFajr.bundledAsset),
+        platform.lastSlots.every(
+          (AdhanSlot slot) => slot.voice == kAdhanVoiceAaqib.bundledAsset,
+        ),
         isTrue,
       );
 
@@ -334,38 +327,11 @@ void main() {
 
       expect(settings.adhanVoiceId, 'isaac');
       expect(controller.voice.id, 'isaac');
+      // إعادة تسجيل عشان الصلاة الجاية تبقى بالصوت الجديد.
       expect(platform.scheduleCalls, 2);
       expect(
-        platform.lastSlots
-            .where((AdhanSlot slot) => slot.prayer != 'Fajr')
-            .every((AdhanSlot slot) => slot.voice == kAdhanVoiceIsaac.bundledAsset),
-        isTrue,
-      );
-      expect(
-        platform.lastSlots
-            .where((AdhanSlot slot) => slot.prayer == 'Fajr')
-            .every((AdhanSlot slot) => slot.voice == kAdhanVoiceFajr.bundledAsset),
-        isTrue,
-      );
-    });
-
-    test('قفل أذان الفجر بيرجّع الفجر للصوت المختار', () async {
-      final SettingsStore settings = await store();
-      final FakeAdhanPlatform platform = FakeAdhanPlatform();
-      final AdhanController controller = AdhanController(
-        settings: settings,
-        prayers: prayers(),
-        platform: platform,
-        clock: () => DateTime(2026, 12, 22, 12, 0),
-      );
-
-      await controller.setEnabled(true);
-      await controller.setFajrVoice(false);
-
-      expect(settings.adhanFajrVoice, isFalse);
-      expect(
         platform.lastSlots.every(
-          (AdhanSlot slot) => slot.voice == kAdhanVoiceAaqib.bundledAsset,
+          (AdhanSlot slot) => slot.voice == kAdhanVoiceIsaac.bundledAsset,
         ),
         isTrue,
       );
@@ -476,9 +442,7 @@ void main() {
       // كل صوت باسمه ورخصته.
       expect(find.text('عاصم جاويد'), findsOneWidget);
       expect(find.text('إسحاق أيوديلي'), findsOneWidget);
-      expect(find.text('أذان الفجر لوحده'), findsOneWidget);
       expect(find.textContaining('CC BY-SA 4.0'), findsOneWidget);
-      expect(find.textContaining('Public Domain Mark 1.0'), findsOneWidget);
 
       await tester.tap(find.text('عاصم جاويد'));
       await tester.pump(const Duration(milliseconds: 60));
