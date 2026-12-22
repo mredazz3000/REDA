@@ -1,5 +1,15 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:path_provider/path_provider.dart';
+
+import 'quran_audio_api.dart';
+import 'quran_audio_catalogue.dart';
+import 'quran_audio_controller.dart';
+import 'quran_audio_downloads.dart';
+import 'quran_audio_output.dart';
+import 'quran_downloads_screen.dart';
 import 'quran_models.dart';
 import 'quran_reader_screen.dart';
 import 'quran_repository.dart';
@@ -20,16 +30,74 @@ class QuranHomeScreen extends StatefulWidget {
 class _QuranHomeScreenState extends State<QuranHomeScreen> {
   late Future<({QuranRepository repository, QuranStore store})> _future;
 
+  QuranRepository? _repository;
+  QuranAudioApi? _api;
+  QuranAudioController? _audioController;
+  QuranAudioDownloads? _downloads;
+
   @override
   void initState() {
     super.initState();
     _future = _load();
   }
 
+  /// يجهّز التلاوة: المصدر، مخرج الصوت، سجل التنزيلات، والقارئ المحفوظ.
+  Future<void> _prepareAudio(QuranStore store) async {
+    if (_audioController != null) return;
+    final QuranAudioApi api = Mp3QuranApi();
+    final QuranAudioDownloads downloads = QuranAudioDownloads(
+      rootDirectory: await _downloadsDirectory(),
+      api: api,
+    );
+    await downloads.load();
+    final QuranAudioController controller = QuranAudioController(
+      api: api,
+      output: JustAudioOutput(),
+      downloads: downloads,
+    );
+    final QuranReciter? saved = reciterByCode(store.reciterCode);
+    if (saved != null) controller.setReciter(saved);
+    _api = api;
+    _downloads = downloads;
+    _audioController = controller;
+    controller.addListener(_persistReciter);
+  }
+
+  void _persistReciter() {
+    final QuranAudioController? controller = _audioController;
+    if (controller == null) return;
+    unawaited(QuranStore.instance().then(
+      (QuranStore store) => store.setReciterCode(controller.reciter.code),
+    ));
+  }
+
+  /// مجلد التلاوات المنزّلة داخل مساحة التطبيق.
+  Future<Directory> _downloadsDirectory() async {
+    final Directory base = await getApplicationSupportDirectory();
+    return Directory('${base.path}/quran-audio');
+  }
+
   Future<({QuranRepository repository, QuranStore store})> _load() async {
     final QuranRepository repository = await QuranRepository.load();
+    _repository = repository;
     final QuranStore store = await QuranStore.instance();
+    // الصوت إضافة على القراءة، مش شرط لها: لو تجهيز التلاوة فشل (مفيش مساحة
+    // للتخزين مثلًا)، القراءة بتفضل شغالة بدون صوت.
+    try {
+      await _prepareAudio(store);
+    } catch (_) {
+      _audioController = null;
+      _downloads = null;
+    }
     return (repository: repository, store: store);
+  }
+
+  @override
+  void dispose() {
+    _audioController?.removeListener(_persistReciter);
+    _audioController?.dispose();
+    _api?.close();
+    super.dispose();
   }
 
   void _retry() => setState(() => _future = _load());
@@ -44,6 +112,27 @@ class _QuranHomeScreenState extends State<QuranHomeScreen> {
           backgroundColor: kQuranGreenDeep,
           foregroundColor: kQuranInk,
           title: const Text('القرآن الكريم', style: TextStyle(fontSize: 18)),
+          actions: <Widget>[
+            if (_downloads != null && _audioController != null)
+              Builder(
+                builder: (BuildContext context) => IconButton(
+                  tooltip: 'التلاوات المنزّلة',
+                  icon: const Icon(Icons.download_done),
+                  onPressed: () {
+                    final QuranRepository? repository = _repository;
+                    if (repository == null) return;
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (BuildContext context) => QuranDownloadsScreen(
+                          downloads: _downloads!,
+                          repository: repository,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
         ),
         body: FutureBuilder<({QuranRepository repository, QuranStore store})>(
           future: _future,
@@ -79,6 +168,8 @@ class _QuranHomeScreenState extends State<QuranHomeScreen> {
             return _QuranBody(
               repository: snapshot.data!.repository,
               store: snapshot.data!.store,
+              audioController: _audioController,
+              downloads: _downloads,
             );
           },
         ),
@@ -88,10 +179,17 @@ class _QuranHomeScreenState extends State<QuranHomeScreen> {
 }
 
 class _QuranBody extends StatelessWidget {
-  const _QuranBody({required this.repository, required this.store});
+  const _QuranBody({
+    required this.repository,
+    required this.store,
+    this.audioController,
+    this.downloads,
+  });
 
   final QuranRepository repository;
   final QuranStore store;
+  final QuranAudioController? audioController;
+  final QuranAudioDownloads? downloads;
 
   void _openSurah(BuildContext context, int surahNumber, {int initialAyah = 1}) {
     final SurahInfo surah = repository.meta.surah(surahNumber);
@@ -104,6 +202,8 @@ class _QuranBody extends StatelessWidget {
           title: 'سورة ${surah.name}',
           initialAyahIndex: initialAyah - 1,
           showSurahHeader: true,
+          audioController: audioController,
+          audioDownloads: downloads,
         ),
       ),
     );
@@ -117,6 +217,8 @@ class _QuranBody extends StatelessWidget {
           store: store,
           ayahs: repository.ayahsOfJuz(juz),
           title: 'الجزء ${arabicNumber(juz)}',
+          audioController: audioController,
+          audioDownloads: downloads,
         ),
       ),
     );
@@ -130,6 +232,8 @@ class _QuranBody extends StatelessWidget {
           store: store,
           ayahs: repository.ayahsOfPage(page),
           title: 'صفحة ${arabicNumber(page)}',
+          audioController: audioController,
+          audioDownloads: downloads,
         ),
       ),
     );
