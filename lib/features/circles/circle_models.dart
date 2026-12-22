@@ -40,6 +40,15 @@ class JuzSlot {
   bool isMine(String? uid) => uid != null && ownerUid == uid;
 }
 
+/// عضو في الحلقة: مين هو، واسمه، وهل هو صاحب الحلقة.
+class CircleMember {
+  const CircleMember({required this.uid, required this.name, this.isOwner = false});
+
+  final String uid;
+  final String name;
+  final bool isOwner;
+}
+
 /// ختمة واحدة: اسمها، والأجزاء الـ٣٠ بحالتها وأصحابها.
 class Circle {
   const Circle({
@@ -48,6 +57,7 @@ class Circle {
     required this.createdBy,
     required this.slots,
     this.memberCount = 1,
+    this.members = const <CircleMember>[],
   });
 
   final String id;
@@ -58,6 +68,21 @@ class Circle {
   final List<JuzSlot> slots;
 
   final int memberCount;
+
+  /// الأعضاء بأسمائهم. فاضية لو لسه ما وصلتش من السيرفر.
+  final List<CircleMember> members;
+
+  /// هل الشخص ده صاحب الحلقة؟
+  bool isOwner(String? uid) => uid != null && createdBy == uid;
+
+  /// الجزء ده محجوز لشخص مش عضو في الحلقة دلوقتي (خرج أو اتشال)،
+  /// والقراءة بتاعته كانت خلصت.
+  bool juzOwnerLeft(JuzSlot slot) {
+    if (slot.ownerUid == null || members.isEmpty) {
+      return false;
+    }
+    return !members.any((CircleMember member) => member.uid == slot.ownerUid);
+  }
 
   int get completed => slots.where((JuzSlot s) => s.state == JuzState.done).length;
 
@@ -82,6 +107,16 @@ class Circle {
         name: name,
         createdBy: createdBy,
         slots: emptySlots(),
+      );
+
+  /// نفس الحلقة بأعضاء محدّثين، من غير ما نلمس الأجزاء.
+  Circle withMembers(List<CircleMember> updated) => Circle(
+        id: id,
+        name: name,
+        createdBy: createdBy,
+        slots: slots,
+        memberCount: updated.isEmpty ? memberCount : updated.length,
+        members: updated,
       );
 
   /// ٣٠ جزء كلهم «متاح».

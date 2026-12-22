@@ -152,7 +152,7 @@ class FirestoreCirclesRepository implements CirclesRepository {
     String createdBy = '';
     bool exists = false;
     bool fromCache = false;
-    int memberCount = 0;
+    Map<String, String> memberNames = <String, String>{};
     Map<int, JuzSlot> claimed = <int, JuzSlot>{};
     final List<StreamSubscription<dynamic>> subs = <StreamSubscription<dynamic>>[];
 
@@ -160,12 +160,22 @@ class FirestoreCirclesRepository implements CirclesRepository {
       if (!exists || controller.isClosed) {
         return;
       }
+      final List<CircleMember> members = <CircleMember>[
+        for (final MapEntry<String, String> entry in memberNames.entries)
+          CircleMember(uid: entry.key, name: entry.value, isOwner: entry.key == createdBy),
+      ]..sort((CircleMember a, CircleMember b) {
+          if (a.isOwner != b.isOwner) {
+            return a.isOwner ? -1 : 1;
+          }
+          return a.name.compareTo(b.name);
+        });
       controller.add(CircleSnapshot(
         Circle(
           id: circleId,
           name: name,
           createdBy: createdBy,
-          memberCount: memberCount,
+          memberCount: members.length,
+          members: members,
           slots: List<JuzSlot>.generate(kTotalJuz, (int index) {
             final int number = index + 1;
             return claimed[number] ??
@@ -196,7 +206,10 @@ class FirestoreCirclesRepository implements CirclesRepository {
 
     subs.add(circleRef.collection('members').snapshots().listen(
       (QuerySnapshot<Map<String, dynamic>> snap) {
-        memberCount = snap.docs.length;
+        memberNames = <String, String>{
+          for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in snap.docs)
+            doc.id: (doc.data()['name'] as String?) ?? '',
+        };
         emit();
       },
       onError: (Object error) {
@@ -363,6 +376,114 @@ class FirestoreCirclesRepository implements CirclesRepository {
     return createCircle(name: previous.name, displayName: displayName);
   }
 
+  @override
+  Future<void> leaveCircle(String circleId) async {
+    final String uid = await ensureSignedIn();
+    final DocumentReference<Map<String, dynamic>> circleRef = _circles.doc(circleId);
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> circleDoc = await circleRef.get();
+      if (!circleDoc.exists) {
+        throw CirclesException(CirclesError.notFound);
+      }
+      // صاحب الحلقة مش بيخرج منها: لو خرج، الحلقة تفضل من غير حد يقدر يحذفها.
+      if (circleDoc.data()?['createdBy'] == uid) {
+        throw CirclesException(CirclesError.ownerMustDelete);
+      }
+      await _releaseUnfinished(circleRef, uid);
+      await _db.collection('users').doc(uid).collection('circles').doc(circleId).delete();
+      await circleRef.collection('members').doc(uid).delete();
+    } on FirebaseException catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<void> deleteCircle(String circleId) async {
+    final String uid = await ensureSignedIn();
+    final DocumentReference<Map<String, dynamic>> circleRef = _circles.doc(circleId);
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> circleDoc = await circleRef.get();
+      if (!circleDoc.exists) {
+        throw CirclesException(CirclesError.notFound);
+      }
+      if (circleDoc.data()?['createdBy'] != uid) {
+        throw CirclesException(CirclesError.notOwner);
+      }
+
+      final QuerySnapshot<Map<String, dynamic>> members =
+          await circleRef.collection('members').get();
+
+      // الترتيب مقصود: كل خطوة بتتنفّذ والقواعد لسه شايفة الحلقة والأعضاء.
+      // لو مسحنا الحلقة الأول، كل اللي بعدها هيترفض، وهتفضل حلقات ميتة في
+      // قوايم الأعضاء ومستندات يتيمة في القاعدة.
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> member in members.docs) {
+        await _db.collection('users').doc(member.id).collection('circles').doc(circleId).delete();
+      }
+
+      final QuerySnapshot<Map<String, dynamic>> juz = await circleRef.collection('juz').get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in juz.docs) {
+        await doc.reference.delete();
+      }
+
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> member in members.docs) {
+        await member.reference.delete();
+      }
+
+      final String? code = await inviteCode(circleId);
+      if (code != null) {
+        await _db.collection('inviteCodes').doc(code).delete();
+      }
+
+      await circleRef.delete();
+    } on FirebaseException catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  @override
+  Future<void> removeMember({required String circleId, required String memberUid}) async {
+    final String uid = await ensureSignedIn();
+    final DocumentReference<Map<String, dynamic>> circleRef = _circles.doc(circleId);
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> circleDoc = await circleRef.get();
+      if (!circleDoc.exists) {
+        throw CirclesException(CirclesError.notFound);
+      }
+      if (circleDoc.data()?['createdBy'] != uid) {
+        throw CirclesException(CirclesError.notOwner);
+      }
+      if (memberUid == uid) {
+        throw CirclesException(CirclesError.notAllowed);
+      }
+      await _releaseUnfinished(circleRef, memberUid);
+      await _db.collection('users').doc(memberUid).collection('circles').doc(circleId).delete();
+      await circleRef.collection('members').doc(memberUid).delete();
+    } on FirebaseException catch (error) {
+      throw _mapError(error);
+    }
+  }
+
+  /// بترجع الأجزاء اللي الشخص ده حجزها ولسه ما خلصهاش.
+  ///
+  /// القرار: الجزء اللي «قيد القراءة» بيرجع متاح لحد تاني، عشان الختمة تقدر
+  /// تخلص. الجزء اللي «مكتمل» بيفضل محسوب باسم صاحبه، لأن قراءته حصلت فعلاً
+  /// ومش من العدل نشيلها من التقدّم. اللي بيمشي هو حق الحجز، مش القراءة.
+  Future<void> _releaseUnfinished(
+    DocumentReference<Map<String, dynamic>> circleRef,
+    String memberUid,
+  ) async {
+    final QuerySnapshot<Map<String, dynamic>> mine = await circleRef
+        .collection('juz')
+        .where('ownerUid', isEqualTo: memberUid)
+        .get();
+    for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in mine.docs) {
+      if (doc.data()['state'] == 'done') {
+        continue;
+      }
+      await doc.reference.delete();
+    }
+  }
+
   /// بيكتب كود دعوة للحلقة، ولو الكود محجوز بيجرّب كود تاني.
   Future<String> _writeInviteCode(String circleId, String uid) async {
     for (int attempt = 0; attempt < 5; attempt++) {
@@ -409,6 +530,14 @@ class FirestoreCirclesRepository implements CirclesRepository {
       name: (circleDoc.data()?['name'] as String?) ?? '',
       createdBy: (circleDoc.data()?['createdBy'] as String?) ?? '',
       memberCount: members.docs.length,
+      members: <CircleMember>[
+        for (final QueryDocumentSnapshot<Map<String, dynamic>> doc in members.docs)
+          CircleMember(
+            uid: doc.id,
+            name: (doc.data()['name'] as String?) ?? '',
+            isOwner: doc.id == (circleDoc.data()?['createdBy'] as String?),
+          ),
+      ],
       slots: List<JuzSlot>.generate(
         kTotalJuz,
         (int index) => claimed[index + 1] ??
@@ -508,5 +637,15 @@ class UnavailableCirclesRepository implements CirclesRepository {
     required String previousCircleId,
     required String displayName,
   }) async =>
+      _offline();
+
+  @override
+  Future<void> leaveCircle(String circleId) async => _offline();
+
+  @override
+  Future<void> deleteCircle(String circleId) async => _offline();
+
+  @override
+  Future<void> removeMember({required String circleId, required String memberUid}) async =>
       _offline();
 }

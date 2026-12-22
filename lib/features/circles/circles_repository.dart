@@ -24,6 +24,12 @@ enum CirclesError {
   /// القواعد رفضت العملية.
   permissionDenied,
 
+  /// العملية دي مش من حق الشخص ده في الحلقة دي.
+  notAllowed,
+
+  /// صاحب الحلقة مش بينفع يخرج منها، لازم يحذفها.
+  ownerMustDelete,
+
   /// أي حاجة تانية.
   unknown,
 }
@@ -40,10 +46,13 @@ class CirclesException implements Exception {
         CirclesError.offline =>
           'مفيش اتصال بالإنترنت. الحلقات محتاجة نت، وباقي التطبيق شغال عادي من غير نت.',
         CirclesError.alreadyClaimed => 'الجزء ده اتحجز من حد تاني قبل ما تحجزه.',
-        CirclesError.notOwner => 'الجزء ده مش بتاعك، فمش من حقك تغيّره.',
+        CirclesError.notOwner => 'الحاجة دي مش بتاعتك، فمش من حقك تغيّرها.',
         CirclesError.notFound => 'الحلقة أو الجزء مش موجود.',
         CirclesError.invalidCode => 'الكود غلط. اتأكد منه وجرّب تاني.',
         CirclesError.permissionDenied => 'مش مسموح لك تعمل العملية دي.',
+        CirclesError.notAllowed => 'العملية دي مش من حقك في الحلقة دي.',
+        CirclesError.ownerMustDelete =>
+          'انت صاحب الحلقة، ومش ينفع تخرج منها. لو مش عايز تكمّل، احذف الحلقة.',
         CirclesError.unknown => 'حصلت مشكلة، والعملية ما تمتش.',
       };
 
@@ -103,4 +112,14 @@ abstract class CirclesRepository {
     required String previousCircleId,
     required String displayName,
   });
+
+  /// خروج عضو من حلقة. الأجزاء اللي حجزها ولسه مقراهاش بترجع متاحة،
+  /// واللي خلّصها بتفضل محسوبة في الختمة.
+  Future<void> leaveCircle(String circleId);
+
+  /// حذف حلقة بالكامل: صاحبها بس. بتتشال من قوائم كل الأعضاء.
+  Future<void> deleteCircle(String circleId);
+
+  /// شيل عضو من حلقة: صاحبها بس. نفس اللي بيحصل في الخروج، بس من غير رضاه.
+  Future<void> removeMember({required String circleId, required String memberUid});
 }
