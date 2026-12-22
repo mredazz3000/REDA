@@ -387,7 +387,13 @@ class FirestoreCirclesRepository implements CirclesRepository {
 
   @override
   Stream<List<CircleSummary>> watchOpenCircles() {
-    return _db.collection('publicCircles').snapshots().map(
+    // القواعد بتسمح بقراءة المستندات العامة بس، فلازم الاستعلام يفلتر عليها
+    // هو كمان — القواعد مش فلتر، والاستعلام اللي ممكن يرجّع مستند مش عام بيترفض.
+    return _db
+        .collection('publicCircles')
+        .where('visibility', isEqualTo: 'public')
+        .snapshots()
+        .map(
       (QuerySnapshot<Map<String, dynamic>> snap) {
         final List<CircleSummary> list = snap.docs
             .map((QueryDocumentSnapshot<Map<String, dynamic>> doc) {
