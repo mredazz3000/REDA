@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reda/app/theme/reda_theme.dart';
@@ -56,6 +57,18 @@ Future<void> pumpAdhkar(
   // أول إطار، وبعده تحميل نص القرآن من الأصول.
   await tester.pump();
   await tester.pumpAndSettle();
+}
+
+/// بيدوّر على نص العدّاد جوه بطاقة ذكر معيّن ويرجّعه.
+Text counterOf(WidgetTester tester, String id) {
+  final Finder finder = find.descendant(
+    of: find.byKey(ValueKey<String>(id)),
+    matching: find.byWidgetPredicate(
+      (Widget widget) => widget is Text && (widget.data ?? '').contains('/'),
+    ),
+  );
+  expect(finder, findsOneWidget, reason: '$id: مفيش عدّاد في البطاقة');
+  return tester.widget<Text>(finder);
 }
 
 void main() {
@@ -125,6 +138,17 @@ void main() {
           .firstWhere((AdhkarCategory c) => c.id == 'after_prayer');
       expect(prayer.items.any((Dhikr dhikr) => dhikr.isQuran), isFalse);
       expect(prayer.items.length, kAdhkar.last.items.length);
+    });
+
+    test('«حسبي الله لا إله إلا هو» مرة واحدة زي حصن المسلم', () {
+      final List<Dhikr> hisbAllah = <Dhikr>[
+        for (final AdhkarCategory category in adhkarWithQuran(repository))
+          ...category.items.where((Dhikr d) => d.text.contains('حسبي الله')),
+      ];
+      expect(hisbAllah.length, 2, reason: 'لازم تكون في الصباح والمساء');
+      for (final Dhikr dhikr in hisbAllah) {
+        expect(dhikr.target, 1, reason: '${dhikr.id}: حصن المسلم بيقول مرة واحدة');
+      }
     });
 
     test('مفيش id متكرر بعد إضافة الآيات', () {
@@ -268,6 +292,10 @@ void main() {
       expect(find.text('قرآن'), findsWidgets);
       expect(find.text('سورة البقرة، الآية ٢٥٥'), findsOneWidget);
       expect(find.text(kursi.text), findsOneWidget);
+      // عدّاد الذكر اللي مرة واحدة: ٠ / ١
+      final Text kursiCounter = counterOf(tester, 'morning_quran_kursi');
+      expect(kursiCounter.data, '٠/١');
+      expect(kursiCounter.textDirection, TextDirection.ltr);
       // الآيات بقت جزء من عدد المجموعة: ٨ أذكار + ٤ آيات.
       expect(find.text('٠/١٢'), findsOneWidget);
 
@@ -293,15 +321,39 @@ void main() {
         ),
       );
       expect(card, findsOneWidget);
-      expect(find.text('٠ / ٣'), findsOneWidget);
 
-      for (int i = 0; i < 4; i++) {
+      // الذكر اللي بيتكرر ٣ مرات: العدّاد لازم يتقري «٠/٣» من الشمال
+      // لليمين، مش «٣/٠» زي ما بيحصل لو ساب الأرقام لاتجاه السطر العربي.
+      final Text before = counterOf(tester, 'morning_quran_ikhlas');
+      expect(before.data, '٠/٣');
+      expect(before.textDirection, TextDirection.ltr);
+
+      // ضغطة واحدة: ١/٣. وبنتأكد إن «١» مرسوم على شمال «٣» فعلًا، مش
+      // بس إن النص الداخلي صح.
+      await tester.ensureVisible(card);
+      await tester.tap(card);
+      await tester.pump();
+      final Text oneOfThree = counterOf(tester, 'morning_quran_ikhlas');
+      expect(oneOfThree.data, '١/٣');
+      final RenderParagraph paragraph =
+          tester.renderObject<RenderParagraph>(find.text('١/٣'));
+      final String plain = paragraph.text.toPlainText();
+      final double firstX =
+          paragraph.getOffsetForCaret(const TextPosition(offset: 0), Rect.zero).dx;
+      final double lastX = paragraph
+          .getOffsetForCaret(TextPosition(offset: plain.length - 1), Rect.zero)
+          .dx;
+      expect(firstX, lessThan(lastX), reason: 'العدّاد بيتقري بالعكس');
+
+      for (int i = 0; i < 3; i++) {
         await tester.ensureVisible(card);
         await tester.tap(card);
         await tester.pump();
       }
 
-      expect(find.text('٣ / ٣'), findsOneWidget);
+      final Text after = counterOf(tester, 'morning_quran_ikhlas');
+      expect(after.data, '٣/٣');
+      expect(after.textDirection, TextDirection.ltr);
       expect(find.text('خلصت'), findsWidgets);
       expect(store.countOf('morning_quran_ikhlas'), 3);
       expect(find.text('١/١٢'), findsOneWidget);

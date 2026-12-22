@@ -110,7 +110,8 @@ const List<AdhkarCategory> kAdhkar = <AdhkarCategory>[
       Dhikr(
         id: 'morning_4',
         text: 'حسبي الله لا إله إلا هو، عليه توكلت، وهو رب العرش العظيم.',
-        target: 7,
+        // حصن المسلم: مرة واحدة.
+        target: 1,
       ),
       Dhikr(
         id: 'morning_5',
@@ -166,7 +167,8 @@ const List<AdhkarCategory> kAdhkar = <AdhkarCategory>[
       Dhikr(
         id: 'evening_5',
         text: 'حسبي الله لا إله إلا هو، عليه توكلت، وهو رب العرش العظيم.',
-        target: 7,
+        // حصن المسلم: مرة واحدة.
+        target: 1,
       ),
       Dhikr(
         id: 'evening_6',

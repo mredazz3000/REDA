@@ -259,8 +259,12 @@ class _DhikrCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
+              // من غير مسافة حوالين الشرطة، الرقمين بيكوّنوا مقطع واحد بيتقري
+              // «٠/٣». لو في مسافة، الأرقام العربية في سطر عربي بتتقلب والعدّاد
+              // بيبان «٣/٠»، وده بيخلي الواحد يفتكر إنه خلّص.
               Text(
-                '${arabicNumber(count)} / ${arabicNumber(dhikr.target)}',
+                '${arabicNumber(count)}/${arabicNumber(dhikr.target)}',
+                textDirection: TextDirection.ltr,
                 style: const TextStyle(
                   color: RedaColors.muted,
                   fontSize: 11.5,
