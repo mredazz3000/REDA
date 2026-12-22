@@ -1,0 +1,78 @@
+{
+  "_comment": "مصادر المكتبة. كل كتاب هنا بيانات: مفيش كود خاص بكتاب معيّن. المصدر الوحيد المسموح هو OpenITI (رخصة CC BY-NC-SA 4.0) لأنها الرخصة الوحيدة اللي بتسمح بإعادة التوزيع في تطبيق بشكل صريح. راجع tool/LICENCES.md للاقتباسات الحرفية.",
+  "source": {
+    "name": "OpenITI",
+    "site": "https://openiti.org/documentation/",
+    "github": "https://github.com/OpenITI",
+    "licence": "CC BY-NC-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "attribution": "OpenITI: A Machine-Readable Corpus of Islamicate Texts (Nigst, Romanov, Savant, Seydi, Verkinderen) — CC BY-NC-SA 4.0"
+  },
+  "books": [
+    {
+      "id": "bidaya",
+      "title": "البداية والنهاية",
+      "author": "ابن كثير",
+      "authorFull": "أبو الفداء إسماعيل بن عمر بن كثير القرشي الدمشقي",
+      "authorDied": "774هـ",
+      "editor": "عبد الله بن عبد المحسن التركي",
+      "publisher": "دار هجر للطباعة والنشر والتوزيع والإعلان",
+      "edition": "الأولى، 1418هـ/1997م",
+      "repo": "OpenITI/0775AH",
+      "path": "data/0774IbnKathir/0774IbnKathir.Bidaya",
+      "file": "0774IbnKathir.Bidaya.Sham30K0004445-ara1",
+      "intro": "تاريخ الإسلام من بدء الخلق وقصص الأنبياء لحد وفاة المؤلف، مع الجرح والتعديل في الروايات.",
+      "dropHeadingPatterns": [],
+      "dropLinePatterns": []
+    },
+    {
+      "id": "tafsir",
+      "title": "تفسير ابن كثير",
+      "author": "ابن كثير",
+      "authorFull": "أبو الفداء إسماعيل بن عمر بن كثير القرشي الدمشقي",
+      "authorDied": "774هـ",
+      "editor": null,
+      "publisher": null,
+      "edition": "طبعة المكتبة الشاملة (بلا بيانات محقق كاملة)",
+      "repo": "OpenITI/0775AH",
+      "path": "data/0774IbnKathir/0774IbnKathir.TafsirQuran",
+      "file": "0774IbnKathir.TafsirQuran.Shamela0008473-ara1.mARkdown",
+      "intro": "تفسير القرآن الكريم بالأحاديث والآثار المسندة، سورة سورة وآية آية.",
+      "dropHeadingPatterns": [],
+      "dropLinePatterns": []
+    },
+    {
+      "id": "riyad",
+      "title": "رياض الصالحين",
+      "author": "النووي",
+      "authorFull": "أبو زكريا محيي الدين يحيى بن شرف النووي",
+      "authorDied": "676هـ",
+      "editor": "شعيب الأرنؤوط",
+      "publisher": "مؤسسة الرسالة، بيروت",
+      "edition": "الثالثة، 1419هـ/1998م",
+      "repo": "OpenITI/0700AH",
+      "path": "data/0676Nawawi/0676Nawawi.RiyadSalihin",
+      "file": "0676Nawawi.RiyadSalihin.Shamela0012014-ara1.mARkdown",
+      "intro": "١٨٩٦ حديثًا في الأخلاق والآداب والرقائق، مرتّبة على ٣٧٢ بابًا.",
+      "dropHeadingPatterns": [],
+      "dropLinePatterns": []
+    },
+    {
+      "id": "adhkar",
+      "title": "الأذكار",
+      "author": "النووي",
+      "authorFull": "أبو زكريا محيي الدين يحيى بن شرف النووي",
+      "authorDied": "676هـ",
+      "editor": "محيي الدين مستو",
+      "publisher": "دار ابن كثير، دمشق - بيروت",
+      "edition": "الثانية، 1410هـ/1990م",
+      "repo": "OpenITI/0700AH",
+      "path": "data/0676Nawawi/0676Nawawi.Adhkar",
+      "file": "0676Nawawi.Adhkar.Sham19Y0013566-ara1",
+      "intro": "حلية الأبرار وشعار الأخيار في تلخيص الدعوات والأذكار المستحبة في الليل والنهار.",
+      "dropHeadingPatterns": ["^EDITOR"],
+      "dropLinePatterns": ["^\\[\\d+\\]", "^\\(¬\\d+\\)"],
+      "startAtHeading": "^AUTO مقدمة المؤلف$"
+    }
+  ]
+}

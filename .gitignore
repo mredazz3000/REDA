@@ -51,3 +51,7 @@ app.*.map.json
 test/failures/
 test/goldens/
 test/golden_test.dart
+
+# مخرجات المكتبة: بتتولّد بـ tool/library_build.py وبتتنشر على فرع library-content.
+/content/
+/tool/.cache/
