@@ -8,6 +8,7 @@ import '../../app/widgets/reda_page.dart';
 import '../cards/cards_screen.dart';
 import '../duas/duas_screen.dart';
 import '../fasting/fasting_screen.dart';
+import '../adhan/adhan_screen.dart';
 import '../fajr/fajr_screen.dart';
 import '../../library/library_home_screen.dart';
 import '../hijri/hijri_calendar_screen.dart';
@@ -102,6 +103,12 @@ class MoreScreen extends StatelessWidget {
         label: 'منبه الفجر',
         state: FeatureState.ready,
         open: () => FajrScreen(prayers: prayers),
+      ),
+      _ToolSpec(
+        icon: Icons.campaign_rounded,
+        label: 'الأذان',
+        state: FeatureState.ready,
+        open: () => AdhanScreen(prayers: prayers, settings: settings),
       ),
       _ToolSpec(
         icon: Icons.settings_rounded,

@@ -8,7 +8,9 @@ import 'account/account_runtime.dart';
 import 'account/account_service.dart';
 import 'account/firebase_account_service.dart';
 import 'app/theme/reda_theme.dart';
+import 'features/adhan/adhan_controller.dart';
 import 'features/prayer/prayer_controller.dart';
+import 'features/prayer/prayer_models.dart';
 import 'features/prayer/prayer_service.dart';
 import 'features/settings/settings_store.dart';
 import 'features/shell/root_shell.dart';
@@ -93,11 +95,15 @@ class RedaApp extends StatefulWidget {
 class _RedaAppState extends State<RedaApp> {
   late final PrayerController _prayers = PrayerController(service: widget.prayerService);
   SettingsStore? _settings;
+  PrayerTimes? _adhanSyncedTimes;
 
   @override
   void initState() {
     super.initState();
     _settings = widget.settings;
+    // الأذان بيتسجّل من جديد كل مرة المواقيت بتتغيّر، حتى لو المستخدم مش فاتح
+    // شاشة الأذان. لو الأذان مقفول، النداء ده مش بيعمل حاجة.
+    _prayers.addListener(_syncAdhan);
     final SettingsStore? initialSettings = _settings;
     if (initialSettings != null) {
       _prayers.attachSettings(initialSettings);
@@ -113,8 +119,19 @@ class _RedaAppState extends State<RedaApp> {
     }
   }
 
+  void _syncAdhan() {
+    final SettingsStore? settings = _settings;
+    final PrayerTimes? times = _prayers.times;
+    if (settings == null || times == null || identical(times, _adhanSyncedTimes)) {
+      return;
+    }
+    _adhanSyncedTimes = times;
+    unawaited(AdhanRuntime.sync(settings: settings, prayers: _prayers));
+  }
+
   @override
   void dispose() {
+    _prayers.removeListener(_syncAdhan);
     _prayers.dispose();
     super.dispose();
   }

@@ -4,6 +4,7 @@ import android.os.Build
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import com.mredazz.reda.adhan.AdhanChannel
 import com.mredazz.reda.fajr.FajrChannel
 import com.mredazz.reda.maps.MapsChannel
 import com.mredazz.reda.qibla.QiblaChannel
@@ -15,6 +16,7 @@ class MainActivity : AudioServiceActivity() {
 
     private var qibla: QiblaChannel? = null
     private var fajr: FajrChannel? = null
+    private var adhan: AdhanChannel? = null
     private var maps: MapsChannel? = null
     private var wallpaper: WallpaperChannel? = null
 
@@ -23,6 +25,7 @@ class MainActivity : AudioServiceActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         qibla = QiblaChannel(this).also { it.attach(messenger) }
         fajr = FajrChannel(this).also { it.attach(messenger) }
+        adhan = AdhanChannel(this).also { it.attach(messenger) }
         maps = MapsChannel(this).also { it.attach(messenger) }
         wallpaper = WallpaperChannel(this).also { it.attach(messenger) }
         MethodChannel(messenger, "reda/app-info").setMethodCallHandler { call, result ->
@@ -57,6 +60,7 @@ class MainActivity : AudioServiceActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         qibla?.onRequestPermissionsResult(requestCode)
         fajr?.onRequestPermissionsResult(requestCode)
+        adhan?.onRequestPermissionsResult(requestCode)
         wallpaper?.onRequestPermissionsResult(requestCode)
     }
 
@@ -64,6 +68,7 @@ class MainActivity : AudioServiceActivity() {
         qibla?.dispose()
         qibla = null
         fajr = null
+        adhan = null
         wallpaper?.dispose()
         wallpaper = null
         maps = null

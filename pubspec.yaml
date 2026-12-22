@@ -2,8 +2,8 @@ name: reda
 description: "REDA | رضا — تطبيق إسلامي متكامل للمسلم المصري."
 publish_to: 'none'
 
-# النسخة ١.٤.١١: تنزيل التلاوات على الواي فاي بس، زي كتب المكتبة.
-version: 1.4.11+19
+# النسخة ١.٤.١٢: أذان الصلوات الخمس، بمواقيت بتتحسب على الموبايل نفسه.
+version: 1.4.12+20
 
 environment:
   sdk: ^3.14.3
@@ -31,6 +31,8 @@ dependencies:
   # نوع الاتصال قبل تنزيل كتب المكتبة: بيانات الموبايل مش بتتنزّل لوحدها.
   connectivity_plus: ^7.3.2
   crypto: ^3.0.6
+  # حساب مواقيت الصلاة على الموبايل: الأذان مش محتاج نت.
+  adhan_dart: ^2.0.2
   share_plus: ^13.3.1
 
 dev_dependencies:
@@ -47,6 +49,7 @@ flutter:
     - assets/fonts/OFL.txt
     - assets/fonts/OFL-AmiriQuran.txt
     - assets/cities/
+    - assets/adhan/adhan.mp3
 
   fonts:
     # خط المصحف: Amiri Quran، لنص القرآن فقط (مش للواجهة).
