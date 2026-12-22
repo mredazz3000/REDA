@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reda/features/circles/circles_screen.dart';
 import 'package:reda/features/fajr/fajr_screen.dart';
 import 'package:reda/features/guide/guide_screen.dart';
+import 'package:reda/features/mosques/mosque_screen.dart';
+import 'package:reda/features/wallpapers/wallpaper_screen.dart';
 import 'package:reda/features/qibla/qibla_screen.dart';
 
 import 'test_helpers.dart';
@@ -18,18 +20,51 @@ Future<void> openTool(WidgetTester tester, String label) async {
 }
 
 void main() {
-  testWidgets('أداة مش جاهزة بتفتح شاشة «قريبًا» بشرح، مش صفحة فاضية', (
+  testWidgets('مفيش أداة في «المزيد» لسه بتفتح شاشة «قريبًا»', (
     WidgetTester tester,
   ) async {
     await pumpReda(tester);
+    await tapTab(tester, 'المزيد');
+
+    // شبكة الأدوات كلها بقت شاشات حقيقية: مفيش ولا أداة عليها شارة «قريبًا»
+    // ولا «يحتاج صلاحية».
+    final Finder grid = find.byType(GridView);
+    expect(grid, findsOneWidget);
+    expect(find.descendant(of: grid, matching: find.text('قريبًا')), findsNothing);
+    expect(find.descendant(of: grid, matching: find.text('يحتاج صلاحية')), findsNothing);
+
+    await disposeReda(tester);
+  });
+
+  testWidgets('المساجد القريبة بقت شاشة حقيقية، مش شاشة «يحتاج صلاحية»', (
+    WidgetTester tester,
+  ) async {
+    await pumpReda(tester);
+
+    // مفيش أي طلب صلاحية وقت تشغيل التطبيق نفسه.
+    expect(find.textContaining('صلاحية الموقع'), findsNothing);
+
+    await openTool(tester, 'المساجد القريبة');
+
+    expect(find.byType(MosqueScreen), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(MosqueScreen), matching: find.text('يحتاج صلاحية')),
+      findsNothing,
+    );
+
+    await disposeReda(tester);
+  });
+
+  testWidgets('الخلفيات الإسلامية بقت شاشة حقيقية بمعاينة', (WidgetTester tester) async {
+    await pumpReda(tester);
     await openTool(tester, 'الخلفيات الإسلامية');
 
-    expect(find.text('قريبًا'), findsWidgets);
-    expect(find.textContaining('خلفيات أنيقة'), findsOneWidget);
-
-    // مفيش أي زر بيدّعي إنه بينفّذ حاجة.
-    expect(find.byType(ElevatedButton), findsNothing);
-    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(WallpaperScreen), findsOneWidget);
+    expect(find.textContaining('مرسومة بالكود'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(WallpaperScreen), matching: find.text('قريبًا')),
+      findsNothing,
+    );
 
     await disposeReda(tester);
   });

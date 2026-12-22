@@ -131,6 +131,39 @@ REDA/
 
 ---
 
+## المساجد القريبة
+
+- بتطلب الموقع وقت فتح الشاشة بس، من نفس المسار اللي شاشة القبلة بتستخدمه
+  (`lib/features/location/location_gate.dart`)، وبتستخدم نفس الموقع المحفوظ.
+- المساجد بتيجي من **OpenStreetMap** عن طريق **Overpass API**، بوسم
+  `amenity=place_of_worship` + `religion=muslim`، في نصف قطر ٢ كم.
+- مفتاح API: مش مطلوب.
+- الخوادم المستخدمة بالترتيب:
+  1. `https://ovp.dresel.systems/api-<region>/interpreter` — خادم إقليمي،
+     سياسته: «Free to use, no API key. Limit of 4 parallel queries per IP
+     address... Please send a User-Agent or Referer that identifies your app.»
+  2. `https://maps.vk.com/osm/tools/overpass/api/interpreter` — سياسته:
+     «Feel free to use our services in any project. There are currently no
+     requests limitations.»
+  3. `https://overpass.private.coffee/api/interpreter` — سياسته: «Feel free to
+     use our service in any project, there is no rate limit in place.»
+- خادم `overpass-api.de` الأساسي **مش مستخدم**: سياسته بتقول إن الاستخدام في
+  التطبيقات «strongly discouraged» ومسموح للاستعلامات اليدوية بس.
+- كل طلب بيتبعت بـ User-Agent فيه اسم التطبيق ونسخته، ونتايج البحث بتتحفظ على
+  الجهاز ٢٤ ساعة، فالفتح المتكرر مش بيضرب الخادم.
+- الإسناد المطلوب تحت رخصة ODbL بيظهر في الشاشة: «بيانات المساجد من
+  OpenStreetMap، © مساهمو OpenStreetMap، متاحة تحت رخصة ODbL.»
+- الرخصة: <https://www.openstreetmap.org/copyright>
+
+## الخلفيات الإسلامية
+
+- كل الخلفية بتترسم بالكود جوه التطبيق (`CustomPainter` + `PictureRecorder`):
+  نجوم، محاريب، حلقات، هلال، براويز. مفيش صور منزّلة من النت ولا خدمة خلفيات.
+- الخلفيات اللي فيها آيات: النص بيتقرا من `assets/quran/quran-uthmani.txt`
+  نفسه، السورة كاملة بكل آياتها. مفيش حرف قرآن مكتوب في كود الخلفيات.
+- الحفظ بيتم في `Pictures/REDA` عن طريق MediaStore، والصورة بتترسم بمقاس
+  ١٠٨٠ × ٢٣٤٠.
+
 ## مصدر البيانات
 
 مواقيت الصلاة تُجلب من [aladhan.com](https://aladhan.com/prayer-times-api) — واجهة برمجية مجانية لا تحتاج مفتاحاً.
@@ -161,6 +194,8 @@ REDA/
 | القرآن | غير منفذة |
 | الإشعارات | غير منفذة |
 | اختيار المدينة | غير منفذة (القاهرة مثبتة) |
+| المساجد القريبة | مكتملة |
+| الخلفيات الإسلامية | مكتملة |
 
 ---
 
