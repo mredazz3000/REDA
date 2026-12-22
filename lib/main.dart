@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app/theme/reda_theme.dart';
@@ -5,16 +6,37 @@ import 'features/prayer/prayer_controller.dart';
 import 'features/prayer/prayer_service.dart';
 import 'features/settings/settings_store.dart';
 import 'features/shell/root_shell.dart';
+import 'firebase_options.dart';
 
 // التطبيق بيستخدم أدوات المواقيت والتواريخ من مكان واحد، والاختبارات بتستوردها من هنا.
 export 'features/prayer/prayer_models.dart';
 export 'features/prayer/prayer_service.dart' show PrayerException, PrayerService, friendlyPrayerError;
 export 'features/prayer/prayer_time.dart';
 
+/// هل Firebase اتظبط على الجهاز ده؟
+///
+/// لو الإعداد فشل لأي سبب، التطبيق بيكمّل عادي: كل حاجة تانية شغالة أوفلاين،
+/// والحلقات بس هي اللي بتقول «مفيش اتصال» بدل ما تدّعي إنها شغالة.
+bool firebaseReady = false;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await setupFirebase();
   final SettingsStore settings = await SettingsStore.instance();
   runApp(RedaApp(settings: settings));
+}
+
+/// بيهيّئ Firebase مرة واحدة، وبيرجع نجح ولا لأ من غير ما يوقف التطبيق.
+Future<bool> setupFirebase() async {
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    }
+    firebaseReady = true;
+  } catch (_) {
+    firebaseReady = false;
+  }
+  return firebaseReady;
 }
 
 /// تطبيق REDA | رضا.
