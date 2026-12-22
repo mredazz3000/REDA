@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reda/app/theme/reda_theme.dart';
@@ -82,18 +84,85 @@ void main() {
       expect(store.entryFor(DateTime(2026, 12, 19))!.reason, isNull);
     });
 
-    test('مسح تسجيل يوم بيرجّعه «مش مسجل»', () async {
+    test('مسح تسجيل يوم بيكتب «cleared» وبيشيله من العدّاد من غير ما يمسح المفتاح', () async {
       final FastingStore store = await freshStore();
-      await store.setEntry(DateTime(2026, 12, 18), state: FastingState.notFasted);
-      expect(store.entryFor(DateTime(2026, 12, 18)), isNotNull);
+      await store.setEntry(DateTime(2026, 12, 18), state: FastingState.missed);
+      expect(store.recordedCount, 1);
+
       await store.clearEntry(DateTime(2026, 12, 18));
-      expect(store.entryFor(DateTime(2026, 12, 18)), isNull);
+
+      final FastingEntry? entry = store.entryFor(DateTime(2026, 12, 18));
+      expect(entry, isNotNull);
+      expect(entry!.state, FastingState.cleared);
+      expect(entry.isRecorded, isFalse);
       expect(store.recordedCount, 0);
+      // المفتاح لسه موجود عشان المزامنة ما تعتبرهوش يوم ضايع.
+      expect(store.storedCount, 1);
+    });
+
+    test('الشكل المحفوظ هو اللي اتفقنا عليه مع المزامنة', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final FastingStore store = FastingStore(
+        await SharedPreferences.getInstance(),
+        clock: () => DateTime(2026, 12, 22, 9, 30),
+      );
+      await store.setEntry(DateTime(2026, 12, 22), state: FastingState.fasted);
+
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final Map<String, dynamic> days =
+          jsonDecode(prefs.getString('fasting.days')!) as Map<String, dynamic>;
+      final Map<String, dynamic> stamps =
+          jsonDecode(prefs.getString('fasting.stamps')!) as Map<String, dynamic>;
+
+      expect(days, <String, dynamic>{'2026-12-22': 'fasted'});
+      expect(stamps['2026-12-22'], DateTime(2026, 12, 22, 9, 30).millisecondsSinceEpoch);
+    });
+
+    test('كل تعديل بيزوّد ختم وقت اليوم، حتى لو الحالة هي هي', () async {
+      DateTime now = DateTime(2026, 12, 22, 9);
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final FastingStore store =
+          FastingStore(await SharedPreferences.getInstance(), clock: () => now);
+      await store.setEntry(DateTime(2026, 12, 22), state: FastingState.fasted);
+      final int first = store.entryFor(DateTime(2026, 12, 22))!.editedAt.millisecondsSinceEpoch;
+
+      now = DateTime(2026, 12, 22, 10);
+      await store.setEntry(DateTime(2026, 12, 22), state: FastingState.fasted);
+      final int second = store.entryFor(DateTime(2026, 12, 22))!.editedAt.millisecondsSinceEpoch;
+
+      expect(second, greaterThan(first));
+    });
+
+    test('بيقرأ الشكل اللي جاي من جهاز تاني', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'fasting.days': jsonEncode(<String, String>{
+          '2026-03-01': 'fasted',
+          '2026-03-02': 'missed',
+          '2026-03-03': 'exempt',
+          '2026-03-04': 'cleared',
+          '2026-03-05': 'حالة مش معروفة',
+        }),
+        'fasting.stamps': jsonEncode(<String, int>{
+          '2026-03-01': 1772345678901,
+          '2026-03-02': 1772345699000,
+        }),
+      });
+      final FastingStore store = await FastingStore.instance();
+
+      expect(store.entryFor(DateTime(2026, 3, 1))!.state, FastingState.fasted);
+      expect(store.entryFor(DateTime(2026, 3, 1))!.editedAt.millisecondsSinceEpoch, 1772345678901);
+      expect(store.entryFor(DateTime(2026, 3, 2))!.state, FastingState.missed);
+      // «معفى» من غير تفاصيل محلية بيفضل معفى بلا سبب محدد.
+      expect(store.entryFor(DateTime(2026, 3, 3))!.state, FastingState.exempt);
+      expect(store.entryFor(DateTime(2026, 3, 4))!.isRecorded, isFalse);
+      // الحالة اللي مش معروفة بتتجاهل بدل ما نخترع ليها معنى.
+      expect(store.entryFor(DateTime(2026, 3, 5)), isNull);
+      expect(store.recordedCount, 3);
     });
 
     test('بيانات تالفة في التخزين مش بتكسر السجل', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{
-        FastingStore.storageKey: 'مش JSON أصلاً',
+        FastingStore.daysKey: 'مش JSON أصلاً',
       });
       final FastingStore store = await FastingStore.instance();
       expect(store.recordedCount, 0);
@@ -119,15 +188,18 @@ void main() {
     });
 
     test('الملخص بيفصل بين الحالات، والأيام المش مسجلة مش بتتحسب', () {
+      final DateTime stamp = DateTime(2026, 12, 4, 9);
       final List<FastingEntry> entries = <FastingEntry>[
-        FastingEntry(date: DateTime(2026, 12, 1), state: FastingState.fasted),
-        FastingEntry(date: DateTime(2026, 12, 2), state: FastingState.fasted),
+        FastingEntry(date: DateTime(2026, 12, 1), state: FastingState.fasted, editedAt: stamp),
+        FastingEntry(date: DateTime(2026, 12, 2), state: FastingState.fasted, editedAt: stamp),
         FastingEntry(
           date: DateTime(2026, 12, 3),
           state: FastingState.exempt,
           reason: FastingReason.illness,
+          editedAt: stamp,
         ),
-        FastingEntry(date: DateTime(2026, 11, 30), state: FastingState.notFasted),
+        FastingEntry(date: DateTime(2026, 11, 30), state: FastingState.missed, editedAt: stamp),
+        FastingEntry(date: DateTime(2026, 12, 4), state: FastingState.cleared, editedAt: stamp),
       ];
 
       final FastingMonthSummary december = summarizeMonth(entries, DateTime(2026, 12, 1));
@@ -140,6 +212,7 @@ void main() {
       expect(totals.fasted, 2);
       expect(totals.notFasted, 1);
       expect(totals.exempt, 1);
+      // اليوم الممسوح مش بيتحسب لا صيام ولا فطر.
       expect(totals.recorded, 4);
     });
 

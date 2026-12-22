@@ -389,7 +389,9 @@ class _DayCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool future = isFutureDay(day, today);
     final bool isToday = fastingDateOnly(day) == fastingDateOnly(today);
-    final FastingState? state = entry?.state;
+    // اليوم الممسوح بيتعرض «مش مسجل» زي اليوم اللي عمره ما اتسجل.
+    final FastingState? state =
+        entry == null || entry!.state == FastingState.cleared ? null : entry!.state;
 
     Color background;
     Color border;
@@ -399,7 +401,7 @@ class _DayCell extends StatelessWidget {
         background = RedaColors.success.withValues(alpha: 0.22);
         border = RedaColors.success.withValues(alpha: 0.65);
         textColor = RedaColors.ink;
-      case FastingState.notFasted:
+      case FastingState.missed:
         background = RedaColors.bgDeep.withValues(alpha: 0.6);
         border = RedaColors.muted.withValues(alpha: 0.45);
         textColor = RedaColors.muted;
@@ -407,6 +409,7 @@ class _DayCell extends StatelessWidget {
         background = RedaColors.gold.withValues(alpha: 0.18);
         border = RedaColors.gold.withValues(alpha: 0.6);
         textColor = RedaColors.goldBright;
+      case FastingState.cleared:
       case null:
         background = Colors.transparent;
         border = RedaColors.ink.withValues(alpha: future ? 0.06 : 0.14);
@@ -542,7 +545,7 @@ class _DaySheet extends StatefulWidget {
 }
 
 class _DaySheetState extends State<_DaySheet> {
-  late FastingState? _state = widget.entry?.state;
+  late FastingState? _state = widget.entry?.isRecorded == true ? widget.entry!.state : null;
   late FastingReason? _reason = widget.entry?.reason;
   late final TextEditingController _note =
       TextEditingController(text: widget.entry?.note ?? '');
@@ -576,7 +579,7 @@ class _DaySheetState extends State<_DaySheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bool hasEntry = widget.entry != null;
+    final bool hasEntry = widget.entry?.isRecorded ?? false;
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(

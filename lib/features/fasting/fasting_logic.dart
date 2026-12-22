@@ -99,10 +99,12 @@ FastingMonthSummary summarizeMonth(
     switch (entry.state) {
       case FastingState.fasted:
         fasted++;
-      case FastingState.notFasted:
+      case FastingState.missed:
         notFasted++;
       case FastingState.exempt:
         exempt++;
+      case FastingState.cleared:
+        break;
     }
   }
   return FastingMonthSummary(
@@ -122,10 +124,12 @@ FastingTotals summarizeTotals(Iterable<FastingEntry> entries) {
     switch (entry.state) {
       case FastingState.fasted:
         fasted++;
-      case FastingState.notFasted:
+      case FastingState.missed:
         notFasted++;
       case FastingState.exempt:
         exempt++;
+      case FastingState.cleared:
+        break;
     }
   }
   return FastingTotals(
