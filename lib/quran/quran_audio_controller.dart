@@ -34,8 +34,26 @@ enum RecitationPlaybackStatus {
   error,
 }
 
+/// وصف اللي بيتشغّل دلوقتي، عشان الإشعار وأزرار شاشة القفل تعرض اسم السورة والقارئ.
+class AudioTrackInfo {
+  const AudioTrackInfo({
+    required this.surah,
+    required this.surahName,
+    required this.reciterName,
+    this.ayah,
+  });
+
+  final int surah;
+  final String surahName;
+  final String reciterName;
+  final int? ayah;
+}
+
 /// مخرج الصوت، مجرّد عشان الاختبارات تشتغل من غير منصّة.
 abstract class AudioOutput {
+  /// بيوصف اللي بيتشغّل دلوقتي. الافتراضي مفيش، فالمخارج البسيطة مش محتاجة تعمل حاجة.
+  void describe(AudioTrackInfo info) {}
+
   /// يحمّل مصدر: رابط شبكة أو مسار ملف محلي.
   Future<void> setSource(String source);
 
@@ -99,6 +117,7 @@ class QuranAudioController extends ChangeNotifier {
   RecitationPlaybackStatus _status = RecitationPlaybackStatus.idle;
   String? _error;
   int _positionMs = 0;
+  String _surahName = '';
   int _lastTimingMs = 0;
   SurahTimings? _timings;
   Map<int, TimingAlignment> _alignments = const <int, TimingAlignment>{};
@@ -148,8 +167,10 @@ class QuranAudioController extends ChangeNotifier {
     required int surah,
     required List<Ayah> ayahs,
     int? startAyah,
+    String? surahName,
   }) async {
     _surah = surah;
+    if (surahName != null && surahName.isNotEmpty) _surahName = surahName;
     _status = RecitationPlaybackStatus.loading;
     _error = null;
     _positionMs = 0;
@@ -170,6 +191,14 @@ class QuranAudioController extends ChangeNotifier {
       _timings = fetched.hasAyahTimings ? fetched : null;
       _alignments = _buildAlignments(_timings, ayahs);
 
+      output.describe(
+        AudioTrackInfo(
+          surah: surah,
+          surahName: _surahName,
+          reciterName: _reciter.name,
+          ayah: startAyah,
+        ),
+      );
       final String? localPath = downloads.localAudioPath(_reciter, surah);
       _isLocalSource = localPath != null;
       final String source = localPath ?? _reciter.surahAudioUrl(surah);
@@ -225,6 +254,33 @@ class QuranAudioController extends ChangeNotifier {
     }
   }
 
+  /// بينقل للآية اللي بعد اللي بتتسمع. بيرجع false لو إحنا في آخر السورة.
+  Future<bool> skipToNextAyah() async {
+    final SurahTimings? timings = _timings;
+    if (timings == null || timings.ayahs.isEmpty) return false;
+    final int current = _highlight.ayah ?? timings.ayahs.first.ayah;
+    final AyahTiming? next = timings.ayahs
+        .cast<AyahTiming?>()
+        .firstWhere((AyahTiming? t) => t != null && t.ayah > current, orElse: () => null);
+    if (next == null) return false;
+    await seekToAyah(next.ayah);
+    return true;
+  }
+
+  /// بينقل للآية اللي قبل اللي بتتسمع. بيرجع false لو إحنا في أول السورة.
+  Future<bool> skipToPreviousAyah() async {
+    final SurahTimings? timings = _timings;
+    if (timings == null || timings.ayahs.isEmpty) return false;
+    final int current = _highlight.ayah ?? timings.ayahs.first.ayah;
+    AyahTiming? previous;
+    for (final AyahTiming timing in timings.ayahs) {
+      if (timing.ayah < current) previous = timing;
+    }
+    if (previous == null) return false;
+    await seekToAyah(previous.ayah);
+    return true;
+  }
+
   Future<void> seekTo(int ms) async {
     await output.seek(Duration(milliseconds: ms));
     _positionMs = ms;
@@ -258,6 +314,16 @@ class QuranAudioController extends ChangeNotifier {
       return;
     }
     final AyahTiming? ayahTiming = timings.ayahAtOrLast(ms);
+    if (ayahTiming != null && ayahTiming.ayah != _highlight.ayah) {
+      output.describe(
+        AudioTrackInfo(
+          surah: _surah ?? 0,
+          surahName: _surahName,
+          reciterName: _reciter.name,
+          ayah: ayahTiming.ayah,
+        ),
+      );
+    }
     if (ayahTiming == null) {
       // وقفة بين آيتين: بنطفي التظليل، مش بنلفّق موضع.
       _highlight = RecitationHighlight.none;

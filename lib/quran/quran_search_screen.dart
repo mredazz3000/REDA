@@ -168,7 +168,7 @@ class _QuranSearchViewState extends State<QuranSearchView> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           textDirection: TextDirection.rtl,
-                          style: const TextStyle(color: kQuranInk, fontSize: 16, height: 1.9),
+                          style: quranTextStyle(fontSize: 16, height: 2.0),
                         ),
                       ],
                     ),
