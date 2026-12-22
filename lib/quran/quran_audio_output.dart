@@ -11,7 +11,7 @@ import 'package:just_audio/just_audio.dart';
 import 'quran_audio_controller.dart';
 
 /// يشغّل روابط الشبكة وملفات الجهاز.
-class JustAudioOutput implements AudioOutput {
+class JustAudioOutput extends AudioOutput {
   JustAudioOutput({AudioPlayer? player}) : _player = player ?? AudioPlayer();
 
   final AudioPlayer _player;

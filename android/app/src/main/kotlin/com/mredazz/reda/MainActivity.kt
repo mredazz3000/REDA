@@ -1,13 +1,15 @@
 package com.mredazz.reda
 
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import com.mredazz.reda.fajr.FajrChannel
 import com.mredazz.reda.maps.MapsChannel
 import com.mredazz.reda.qibla.QiblaChannel
 import com.mredazz.reda.wallpaper.WallpaperChannel
 
-class MainActivity : FlutterActivity() {
+// AudioServiceActivity هو FlutterActivity نفسه بس بيعرّف خدمة الصوت،
+// فقنوات الفجر والقبلة بتتظبط زي ما هي في configureFlutterEngine.
+class MainActivity : AudioServiceActivity() {
 
     private var qibla: QiblaChannel? = null
     private var fajr: FajrChannel? = null

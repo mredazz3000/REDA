@@ -9,6 +9,7 @@ import 'quran_audio_catalogue.dart';
 import 'quran_audio_controller.dart';
 import 'quran_audio_downloads.dart';
 import 'quran_audio_output.dart';
+import 'quran_audio_service.dart';
 import 'quran_downloads_screen.dart';
 import 'quran_models.dart';
 import 'quran_reader_screen.dart';
@@ -52,9 +53,13 @@ class _QuranHomeScreenState extends State<QuranHomeScreen> {
     await downloads.load();
     final QuranAudioController controller = QuranAudioController(
       api: api,
-      output: JustAudioOutput(),
+      // لو خدمة الصوت اشتغلت، التلاوة بتكمل والشاشة مقفولة؛ غير كده تشغيل عادي.
+      output: quranAudioHandler != null
+          ? AudioServiceOutput(quranAudioHandler!)
+          : JustAudioOutput(),
       downloads: downloads,
     );
+    quranAudioHandler?.attach(controller);
     final QuranReciter? saved = reciterByCode(store.reciterCode);
     if (saved != null) controller.setReciter(saved);
     _api = api;
@@ -481,7 +486,7 @@ class _BookmarksList extends StatelessWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             textDirection: TextDirection.rtl,
-                            style: const TextStyle(color: kQuranInk, fontSize: 16, height: 1.9),
+                            style: quranTextStyle(fontSize: 16, height: 2.0),
                           ),
                         ],
                       ),

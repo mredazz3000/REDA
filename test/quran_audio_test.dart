@@ -18,7 +18,7 @@ import 'package:reda/quran/quran_timings.dart';
 Ayah _ayah(int surah, int number, String text, int index) =>
     Ayah(surah: surah, number: number, text: text, index: index);
 
-class FakeAudioOutput implements AudioOutput {
+class FakeAudioOutput extends AudioOutput {
   String? source;
   bool playing = false;
   final List<Duration> seeks = <Duration>[];
