@@ -6,7 +6,9 @@ import '../../app/widgets/feature_state.dart';
 import '../../app/widgets/feature_tile.dart';
 import '../../app/widgets/reda_card.dart';
 import '../../app/widgets/reda_page.dart';
+import '../cards/cards_screen.dart';
 import '../duas/duas_screen.dart';
+import '../fasting/fasting_screen.dart';
 import '../fajr/fajr_screen.dart';
 import '../guide/guide_screen.dart';
 import '../../library/library_home_screen.dart';
@@ -43,22 +45,9 @@ class MoreScreen extends StatelessWidget {
       ),
       _ToolSpec(
         icon: Icons.checklist_rounded,
-        label: 'متابعة الصلاة والصيام',
-        state: FeatureState.comingSoon,
-        open: () => const FeatureInfoScreen(
-          title: 'متابعة الصلاة والصيام',
-          icon: Icons.checklist_rounded,
-          state: FeatureState.comingSoon,
-          summary: 'سجل بسيط لصلواتك وصيامك، محفوظ على جهازك بس ومحدش بيشوفه غيرك.',
-          points: <String>[
-            'تعليم الصلوات الخمس كل يوم.',
-            'تسجيل أيام الصيام والتطوّع.',
-            'إحصائية أسبوعية وشهرية.',
-            'كله على الجهاز، بدون حساب وبدون رفع لأي سيرفر.',
-          ],
-          footnote: 'الشاشة دي مش بتسجّل أي حاجة دلوقتي، عشان مش عايزين نسجّل بيانات '
-              'على إنها محفوظة وهي مش محفوظة.',
-        ),
+        label: 'سجل الصيام',
+        state: FeatureState.ready,
+        open: () => const FastingScreen(),
       ),
       _ToolSpec(
         icon: Icons.explore_rounded,
@@ -110,18 +99,8 @@ class MoreScreen extends StatelessWidget {
       _ToolSpec(
         icon: Icons.card_giftcard_rounded,
         label: 'كروت التهنئة',
-        state: FeatureState.comingSoon,
-        open: () => const FeatureInfoScreen(
-          title: 'كروت التهنئة',
-          icon: Icons.card_giftcard_rounded,
-          state: FeatureState.comingSoon,
-          summary: 'كروت جاهزة للمناسبات: رمضان، العيد، الجمعة، والنجاح.',
-          points: <String>[
-            'تصميمات عربية بهوية REDA.',
-            'تخصيص الاسم والرسالة.',
-            'مشاركة الكارت كصورة.',
-          ],
-        ),
+        state: FeatureState.ready,
+        open: () => const CardsScreen(),
       ),
       _ToolSpec(
         icon: Icons.volunteer_activism_rounded,
