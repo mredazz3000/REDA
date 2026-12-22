@@ -7,10 +7,12 @@ import '../../app/widgets/feature_tile.dart';
 import '../../app/widgets/reda_card.dart';
 import '../../app/widgets/reda_page.dart';
 import '../duas/duas_screen.dart';
+import '../fajr/fajr_screen.dart';
 import '../guide/guide_screen.dart';
 import '../hijri/hijri_calendar_screen.dart';
 import '../prayer/prayer_controller.dart';
 import '../prayer/prayer_times_screen.dart';
+import '../qibla/qibla_screen.dart';
 import '../ramadan/ramadan_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/settings_store.dart';
@@ -60,21 +62,8 @@ class MoreScreen extends StatelessWidget {
       _ToolSpec(
         icon: Icons.explore_rounded,
         label: 'اتجاه القبلة',
-        state: FeatureState.needsPermission,
-        open: () => const FeatureInfoScreen(
-          title: 'اتجاه القبلة',
-          icon: Icons.explore_rounded,
-          state: FeatureState.needsPermission,
-          summary: 'القبلة محتاجة صلاحية الموقع وحسّاس البوصلة في الموبايل. '
-              'الصلاحية هتتطلب وقت ما الميزة تتفتح فعلاً، مش دلوقتي.',
-          pointsTitle: 'ليه محتاجين الصلاحية',
-          points: <String>[
-            'الموقع عشان نحسب اتجاه الكعبة من مكانك بالظبط.',
-            'البوصلة عشان السهم يلف مع حركة الموبايل.',
-            'لو رفضت الصلاحية، التطبيق هيشتغل عادي وبس الميزة دي مش هتتاح.',
-          ],
-          footnote: 'مفيش أي طلب صلاحية بيحصل من الشاشة دي، ومفيش سهم بيتحرك.',
-        ),
+        state: FeatureState.ready,
+        open: () => const QiblaScreen(),
       ),
       _ToolSpec(
         icon: Icons.location_on_rounded,
@@ -164,21 +153,8 @@ class MoreScreen extends StatelessWidget {
       _ToolSpec(
         icon: Icons.alarm_rounded,
         label: 'منبه الفجر',
-        state: FeatureState.needsPermission,
-        open: () => const FeatureInfoScreen(
-          title: 'منبه الفجر',
-          icon: Icons.alarm_rounded,
-          state: FeatureState.needsPermission,
-          summary: 'منبه مضبوط على وقت الفجر بتاعك. محتاج صلاحية الإشعارات عشان يفضل '
-              'شغال حتى لو التطبيق مقفول.',
-          pointsTitle: 'إيه اللي هيتطلب',
-          points: <String>[
-            'صلاحية الإشعارات، وتتطلب وقت تفعيل المنبه.',
-            'إذن تشغيل في الخلفية على أندرويد.',
-            'لو الصلاحية اترفضت، بنقولك بصراحة إن المنبه مش هيشتغل.',
-          ],
-          footnote: 'مفيش منبه متضبوط دلوقتي، ومفيش صلاحيات اتطلبت.',
-        ),
+        state: FeatureState.ready,
+        open: () => FajrScreen(prayers: prayers),
       ),
       _ToolSpec(
         icon: Icons.settings_rounded,

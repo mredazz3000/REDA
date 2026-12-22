@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reda/features/circles/circles_screen.dart';
+import 'package:reda/features/fajr/fajr_screen.dart';
 import 'package:reda/features/guide/guide_screen.dart';
+import 'package:reda/features/qibla/qibla_screen.dart';
 
 import 'test_helpers.dart';
 
@@ -32,14 +34,36 @@ void main() {
     await disposeReda(tester);
   });
 
-  testWidgets('الأداة اللي محتاجة صلاحية بتشرح الصلاحية وسببها', (
+  testWidgets('أداة القبلة بقت شاشة حقيقية، مش شاشة «يحتاج صلاحية»', (
     WidgetTester tester,
   ) async {
     await pumpReda(tester);
+
+    // مفيش أي طلب صلاحية وقت تشغيل التطبيق نفسه.
+    expect(find.textContaining('صلاحية الموقع'), findsNothing);
+
     await openTool(tester, 'اتجاه القبلة');
 
-    expect(find.text('يحتاج صلاحية'), findsWidgets);
-    expect(find.textContaining('صلاحية الموقع'), findsWidgets);
+    expect(find.byType(QiblaScreen), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(QiblaScreen), matching: find.text('يحتاج صلاحية')),
+      findsNothing,
+    );
+
+    await disposeReda(tester);
+  });
+
+  testWidgets('أداة منبه الفجر بقت شاشة حقيقية بتقول حالة المنبه', (
+    WidgetTester tester,
+  ) async {
+    await pumpReda(tester);
+    await openTool(tester, 'منبه الفجر');
+
+    expect(find.byType(FajrScreen), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(FajrScreen), matching: find.text('يحتاج صلاحية')),
+      findsNothing,
+    );
 
     await disposeReda(tester);
   });
