@@ -14,6 +14,7 @@ import '../prayer/prayer_models.dart';
 import '../prayer/prayer_time.dart';
 import '../settings/settings_screen.dart';
 import '../settings/settings_store.dart';
+import 'countdown_pill.dart';
 import 'mosque_painter.dart';
 
 /// الصفحة الرئيسية: الصلاة الجاية، مواقيت اليوم، المرشد، وروابط سريعة.
@@ -361,7 +362,10 @@ class _HeroCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  _CountdownPill(time: next.time, onElapsed: onElapsed),
+                  CountdownPill(
+                    minutesLeft: next.minutesLeft,
+                    onElapsed: () => onElapsed(),
+                  ),
                 ] else if (loading)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 22),
@@ -426,85 +430,6 @@ class _HeroCard extends StatelessWidget {
                   ),
                 ],
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// العد التنازلي، بيتحدّث لوحده من غير ما يعيد بناء الصفحة كلها.
-class _CountdownPill extends StatefulWidget {
-  const _CountdownPill({required this.time, required this.onElapsed});
-
-  final String time;
-  final Future<void> Function() onElapsed;
-
-  @override
-  State<_CountdownPill> createState() => _CountdownPillState();
-}
-
-class _CountdownPillState extends State<_CountdownPill> {
-  Timer? _timer;
-  bool _elapsedFired = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 20), (_) => _tick());
-  }
-
-  void _tick() {
-    if (!mounted) return;
-    final int left = _minutesLeft();
-    if (left <= 0 && !_elapsedFired) {
-      _elapsedFired = true;
-      widget.onElapsed();
-      return;
-    }
-    if (left > 0) _elapsedFired = false;
-    setState(() {});
-  }
-
-  int _minutesLeft() {
-    final DateTime now = DateTime.now();
-    final int nowMinutes = now.hour * 60 + now.minute;
-    final int target = toMinutes(widget.time);
-    final int diff = target - nowMinutes;
-    return diff > 0 ? diff : diff + 24 * 60;
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: RedaColors.gold.withValues(alpha: 0.40)),
-        color: RedaColors.bgDeep.withValues(alpha: 0.35),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          const Icon(Icons.schedule_rounded, size: 13, color: RedaColors.gold),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              countdownText(_minutesLeft()),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: RedaColors.ink,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
             ),
           ),
         ],
