@@ -49,20 +49,18 @@ enum QiblaNotice {
 class QiblaController extends ChangeNotifier {
   QiblaController({
     QiblaPlatform? platform,
-    Future<SharedPreferences> Function()? preferences,
-    DateTime Function()? clock,
-  })  : _platform = platform ?? MethodChannelQiblaPlatform(),
-        _preferences = preferences,
-        _clock = clock;
+    this.preferences,
+    this.clock,
+  }) : _platform = platform ?? MethodChannelQiblaPlatform();
 
   final QiblaPlatform _platform;
-  final Future<SharedPreferences> Function()? _preferences;
-  final DateTime Function()? _clock;
+  final Future<SharedPreferences> Function()? preferences;
+  final DateTime Function()? clock;
 
   late final LocationGate _location = LocationGate(
     platform: _platform,
-    preferences: _preferences,
-    clock: _clock,
+    preferences: preferences,
+    clock: clock,
   );
 
   StreamSubscription<CompassReading>? _subscription;
