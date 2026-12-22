@@ -440,6 +440,10 @@ void main() {
     testWidgets('قايمة الأصوات بتعرض الاسم والرخصة، والاختيار بيتحفظ', (
       WidgetTester tester,
     ) async {
+      // شاشة طويلة: بنكبّر مساحة الاختبار عشان كل البطاقات تبقى على الشاشة.
+      tester.view.physicalSize = const Size(1000, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final SettingsStore settings = await SettingsStore.instance();
       final FakeAdhanPlatform platform = FakeAdhanPlatform();
@@ -468,14 +472,6 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 120));
-
-      // الشاشة طويلة، فبنتأكد إن القايمة كلها اتبنت قبل ما ندور عليها.
-      await tester.scrollUntilVisible(
-        find.text('أذان الفجر لوحده'),
-        240,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pump(const Duration(milliseconds: 60));
 
       // كل صوت باسمه ورخصته.
       expect(find.text('عاصم جاويد'), findsOneWidget);
