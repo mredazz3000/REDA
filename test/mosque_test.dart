@@ -120,7 +120,7 @@ String overpassBody({
         'timestamp_osm_base': '2026-12-21T21:22:51Z',
         'copyright': 'The data included in this document is from www.openstreetmap.org.',
       },
-      if (remark != null) 'remark': remark,
+      'remark': ?remark,
       'elements': elements,
     });
 
