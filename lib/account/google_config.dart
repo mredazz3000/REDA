@@ -4,4 +4,5 @@
 /// نعرض زرار بيفشل. القيمة دي مش سر: هي معرّف عام.
 library;
 
-const String kGoogleServerClientId = '';
+const String kGoogleServerClientId =
+    '14794965206-tt5dm9v1dfhj1sq2kddnaume65t8fc5m.apps.googleusercontent.com';
