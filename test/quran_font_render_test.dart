@@ -11,8 +11,14 @@ import 'package:reda/quran/quran_theme.dart';
 /// اختبار بصري لخط المصحف: بيرسم صفحات فيها تشكيل كثيف وعلامات وقف،
 /// وبيطلّع صور PNG عشان تتراجع بالعين، مش بس الكود يترجم.
 ///
-/// الصور بتتحفظ في /downloads/renders.
-const String _outDir = '/downloads/renders';
+/// مكان حفظ الصور: بنمرّره بـ --dart-define=RENDERS_DIR=...
+/// والافتراضي مجلد مؤقت، عشان الاختبار يشتغل في أي بيئة من غير ما يحتاج جذر الجهاز.
+const String _outDir = String.fromEnvironment('RENDERS_DIR', defaultValue: '');
+
+String get _outputDir {
+  if (_outDir.isNotEmpty) return _outDir;
+  return '${Directory.systemTemp.path}/reda_quran_renders';
+}
 
 Future<void> _loadFont(String family, String path) async {
   final FontLoader loader = FontLoader(family);
@@ -86,7 +92,7 @@ Future<void> _capture(WidgetTester tester, String name) async {
   await tester.runAsync(() async {
     final ui.Image image = await boundary.toImage(pixelRatio: 2);
     final ByteData? data = await image.toByteData(format: ui.ImageByteFormat.png);
-    final File file = File('$_outDir/$name.png');
+    final File file = File('$_outputDir/$name.png');
     file.parent.createSync(recursive: true);
     file.writeAsBytesSync(data!.buffer.asUint8List());
   });
@@ -116,7 +122,9 @@ void main() {
   setUpAll(() async {
     await _loadFont('AmiriQuran', 'assets/fonts/AmiriQuran.ttf');
     await _loadFont('Tajawal', 'assets/fonts/Tajawal-Regular.ttf');
-    Directory(_outDir).createSync(recursive: true);
+    Directory(_outputDir).createSync(recursive: true);
+    // ignore: avoid_print
+    print('renders: $_outputDir');
   });
 
   testWidgets('آية الكرسي بتترسم بخط المصحف من غير قطع', (WidgetTester tester) async {
