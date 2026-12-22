@@ -1,33 +1,74 @@
-/// بيانات مواقيت الصلاة والتاريخ الهجري، ونماذج الصلوات.
+/// Prayer-time results and prayer names.
 library;
 
-/// مواقيت اليوم كما بترجع من الخادم، مع التاريخ الهجري.
+import 'prayer_location.dart';
+
 class PrayerTimes {
   const PrayerTimes({
     required this.timings,
     required this.hijri,
     required this.city,
+    this.countryCode = 'EG',
+    this.latitude = 30.06263,
+    this.longitude = 31.24967,
+    this.locationKey = 'city:360630',
+    this.methodId = 5,
+    this.followsDevice = false,
   });
 
-  /// المفاتيح: Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha — القيم بصيغة HH:mm.
+  /// Keys are Fajr, Sunrise, Dhuhr, Asr, Maghrib, and Isha; values use HH:mm.
   final Map<String, String> timings;
   final String hijri;
+
+  /// The exact location label used for this result, persisted with the cache.
   final String city;
+  final String countryCode;
+  final double latitude;
+  final double longitude;
+  final String locationKey;
+  final int methodId;
+  final bool followsDevice;
+
+  String get methodName => calculationMethodForCountry(countryCode).name;
+
+  PrayerTimes relabeledFor(PrayerLocation location) => PrayerTimes(
+        timings: timings,
+        hijri: hijri,
+        city: location.displayName,
+        countryCode: location.countryCode,
+        latitude: latitude,
+        longitude: longitude,
+        locationKey: location.cacheKey,
+        methodId: methodId,
+        followsDevice: location.followsDevice,
+      );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'timings': timings,
         'hijri': hijri,
         'city': city,
+        'countryCode': countryCode,
+        'latitude': latitude,
+        'longitude': longitude,
+        'locationKey': locationKey,
+        'methodId': methodId,
+        'followsDevice': followsDevice,
       };
 
   static PrayerTimes fromJson(Map<String, dynamic> json) => PrayerTimes(
         timings: Map<String, String>.from(json['timings'] as Map),
         hijri: json['hijri'] as String,
-        city: json['city'] as String,
+        city: json['city'] is String ? json['city'] as String : PrayerLocation.cairo.displayName,
+        countryCode: json['countryCode'] is String ? json['countryCode'] as String : 'EG',
+        latitude: json['latitude'] is num ? (json['latitude'] as num).toDouble() : 30.06263,
+        longitude: json['longitude'] is num ? (json['longitude'] as num).toDouble() : 31.24967,
+        locationKey: json['locationKey'] is String ? json['locationKey'] as String : 'city:360630',
+        methodId: json['methodId'] is num ? (json['methodId'] as num).toInt() : 5,
+        followsDevice: json['followsDevice'] == true,
       );
 }
 
-/// كل أوقات اليوم، بما فيها الشروق، لعرضها في الجدول.
+/// Every time in the daily table, including sunrise.
 const List<({String key, String name})> kPrayers = <({String key, String name})>[
   (key: 'Fajr', name: 'الفجر'),
   (key: 'Sunrise', name: 'الشروق'),
@@ -37,11 +78,8 @@ const List<({String key, String name})> kPrayers = <({String key, String name})>
   (key: 'Isha', name: 'العشاء'),
 ];
 
-/// الصلوات الخمس المفروضة.
-///
-/// الشروق بيظهر في الجدول بوقته، بس هو مش صلاة، فمينفعش يظهر كـ«الصلاة الجاية».
-const List<({String key, String name})> kObligatoryPrayers =
-    <({String key, String name})>[
+/// The five obligatory prayers. Sunrise is not a prayer.
+const List<({String key, String name})> kObligatoryPrayers = <({String key, String name})>[
   (key: 'Fajr', name: 'الفجر'),
   (key: 'Dhuhr', name: 'الظهر'),
   (key: 'Asr', name: 'العصر'),

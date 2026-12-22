@@ -4,10 +4,10 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'prayer_location.dart';
 import 'prayer_models.dart';
 import 'prayer_time.dart';
 
-/// خطأ في جلب المواقيت، برسالة صالحة للعرض للمستخدم.
 class PrayerException implements Exception {
   const PrayerException(this.message);
   final String message;
@@ -15,7 +15,6 @@ class PrayerException implements Exception {
   String toString() => message;
 }
 
-/// بيحوّل أي خطأ لرسالة عربية مفهومة.
 String friendlyPrayerError(Object error) {
   if (error is PrayerException) return error.message;
   if (error is TimeoutException) return 'الخادم اتأخر في الرد. جرّب تحديث تاني.';
@@ -24,28 +23,33 @@ String friendlyPrayerError(Object error) {
   return 'حصل خطأ وإحنا بنجيب المواقيت.';
 }
 
-/// مصدر مواقيت الصلاة: Aladhan API مع نسخة محفوظة على الجهاز للعمل بدون إنترنت.
+/// Aladhan prayer times, cached separately for each selected city/location.
 class PrayerService {
   PrayerService({http.Client? client}) : _client = client ?? http.Client();
 
   final http.Client _client;
+  static const String _cacheKeyPrefix = 'reda_prayer_cache_v2_';
+  static const String _legacyCacheKey = 'reda_prayer_cache';
+  static const Duration _timeout = Duration(seconds: 20);
 
-  static const String _cacheKey = 'reda_prayer_cache';
+  static Uri uriFor(PrayerLocation location, {DateTime? at}) {
+    final DateTime instant = at ?? DateTime.now();
+    final int timestamp = instant.toUtc().millisecondsSinceEpoch ~/ 1000;
+    return Uri.https('api.aladhan.com', '/v1/timings/$timestamp', <String, String>{
+      'latitude': location.latitude.toStringAsFixed(5),
+      'longitude': location.longitude.toStringAsFixed(5),
+      'method': location.calculationMethodId.toString(),
+    });
+  }
 
-  static Uri get uri => Uri.https('api.aladhan.com', '/v1/timingsByCity', <String, String>{
-        'city': 'Cairo',
-        'country': 'Egypt',
-        'method': '5',
-      });
-
-  Future<PrayerTimes> fetch() async {
-    final http.Response res = await _client
-        .get(uri)
-        .timeout(const Duration(seconds: 20));
-    if (res.statusCode != 200) {
-      throw PrayerException('الخادم رد بخطأ ${res.statusCode}.');
+  Future<PrayerTimes> fetch(PrayerLocation location, {DateTime? at}) async {
+    final http.Response response = await _client
+        .get(uriFor(location, at: at))
+        .timeout(_timeout);
+    if (response.statusCode != 200) {
+      throw PrayerException('الخادم رد بخطأ ${response.statusCode}.');
     }
-    final Map<String, dynamic> body = jsonDecode(res.body) as Map<String, dynamic>;
+    final Map<String, dynamic> body = jsonDecode(response.body) as Map<String, dynamic>;
     final Map<String, dynamic> data = body['data'] as Map<String, dynamic>;
     final Map<String, dynamic> timings = data['timings'] as Map<String, dynamic>;
     final Map<String, dynamic> date = data['date'] as Map<String, dynamic>;
@@ -60,21 +64,35 @@ class PrayerService {
     return PrayerTimes(
       timings: clean,
       hijri: hijriToArabic(hijri['date'] as String),
-      city: 'القاهرة',
+      city: location.displayName,
+      countryCode: location.countryCode,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      locationKey: location.cacheKey,
+      methodId: location.calculationMethodId,
+      followsDevice: location.followsDevice,
     );
   }
 
   Future<void> save(PrayerTimes times) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_cacheKey, jsonEncode(times.toJson()));
+    await prefs.setString('$_cacheKeyPrefix${times.locationKey}', jsonEncode(times.toJson()));
   }
 
-  Future<PrayerTimes?> load() async {
+  Future<PrayerTimes?> load(PrayerLocation location) async {
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-      final String? raw = prefs.getString(_cacheKey);
+      String? raw = prefs.getString('$_cacheKeyPrefix${location.cacheKey}');
+      if (raw == null && location.cacheKey == PrayerLocation.cairo.cacheKey) {
+        raw = prefs.getString(_legacyCacheKey);
+      }
       if (raw == null) return null;
-      return PrayerTimes.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      final PrayerTimes times = PrayerTimes.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      if (times.locationKey != location.cacheKey) return null;
+      if (prefs.getString('$_cacheKeyPrefix${location.cacheKey}') == null) {
+        await prefs.setString('$_cacheKeyPrefix${location.cacheKey}', jsonEncode(times.toJson()));
+      }
+      return times.relabeledFor(location);
     } catch (_) {
       return null;
     }

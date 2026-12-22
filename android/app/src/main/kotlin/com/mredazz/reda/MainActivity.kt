@@ -1,7 +1,9 @@
 package com.mredazz.reda
 
+import android.os.Build
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 import com.mredazz.reda.fajr.FajrChannel
 import com.mredazz.reda.maps.MapsChannel
 import com.mredazz.reda.qibla.QiblaChannel
@@ -23,6 +25,28 @@ class MainActivity : AudioServiceActivity() {
         fajr = FajrChannel(this).also { it.attach(messenger) }
         maps = MapsChannel(this).also { it.attach(messenger) }
         wallpaper = WallpaperChannel(this).also { it.attach(messenger) }
+        MethodChannel(messenger, "reda/app-info").setMethodCallHandler { call, result ->
+            if (call.method != "getAppVersion") {
+                result.notImplemented()
+            } else {
+                try {
+                    val info = packageManager.getPackageInfo(packageName, 0)
+                    @Suppress("DEPRECATION")
+                    val legacyVersionCode = info.versionCode
+                    val buildNumber = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        info.longVersionCode
+                    } else {
+                        legacyVersionCode.toLong()
+                    }
+                    result.success(mapOf(
+                        "version" to (info.versionName ?: ""),
+                        "buildNumber" to buildNumber.toString(),
+                    ))
+                } catch (error: Exception) {
+                    result.error("package_info", "Could not read installed app version.", null)
+                }
+            }
+        }
     }
 
     override fun onRequestPermissionsResult(

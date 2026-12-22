@@ -3,11 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/reda_theme.dart';
 import '../../app/widgets/reda_card.dart';
 import '../../app/widgets/reda_page.dart';
-import '../prayer/prayer_controller.dart';
-import '../prayer/prayer_models.dart';
-import '../prayer/prayer_time.dart';
+import 'prayer_controller.dart';
+import 'prayer_models.dart';
+import 'prayer_time.dart';
 
-/// صفحة مواقيت الصلاة كاملة: كل أوقات اليوم، الصلاة الجاية، والتاريخ.
+/// Full daily prayer times for the location selected in Settings.
 class PrayerTimesScreen extends StatelessWidget {
   const PrayerTimesScreen({super.key, required this.prayers});
 
@@ -15,22 +15,22 @@ class PrayerTimesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RedaPage(
-      title: 'مواقيت الصلاة',
-      subtitle: 'القاهرة',
-      actions: <Widget>[
-        IconButton(
-          tooltip: 'تحديث',
-          onPressed: () => prayers.refresh(),
-          icon: const Icon(Icons.refresh_rounded, color: RedaColors.gold),
-        ),
-      ],
-      child: AnimatedBuilder(
-        animation: prayers,
-        builder: (BuildContext context, _) {
-          final PrayerTimes? times = prayers.times;
-          final NextPrayer? next = times == null ? null : nextPrayer(times.timings);
-          return ListView(
+    return AnimatedBuilder(
+      animation: prayers,
+      builder: (BuildContext context, _) {
+        final PrayerTimes? times = prayers.times;
+        final NextPrayer? next = times == null ? null : nextPrayer(times.timings);
+        return RedaPage(
+          title: 'مواقيت الصلاة',
+          subtitle: times?.city ?? prayers.location.displayName,
+          actions: <Widget>[
+            IconButton(
+              tooltip: 'تحديث',
+              onPressed: () => prayers.refresh(),
+              icon: const Icon(Icons.refresh_rounded, color: RedaColors.gold),
+            ),
+          ],
+          child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
             children: <Widget>[
               if (times != null)
@@ -56,6 +56,18 @@ class PrayerTimesScreen extends StatelessWidget {
                         formatGregorianArabic(DateTime.now()),
                         style: const TextStyle(color: RedaColors.muted, fontSize: 12.5),
                       ),
+                      const SizedBox(height: 5),
+                      Text(
+                        'طريقة الحساب: ${times.methodName}',
+                        style: const TextStyle(color: RedaColors.muted, fontSize: 11.5),
+                      ),
+                      if (prayers.fromCache) ...<Widget>[
+                        const SizedBox(height: 5),
+                        const Text(
+                          'الأوقات دي مخبأة على الجهاز لنفس المدينة.',
+                          style: TextStyle(color: RedaColors.gold, fontSize: 11.5),
+                        ),
+                      ],
                       if (next != null) ...<Widget>[
                         const SizedBox(height: 16),
                         Row(
@@ -110,9 +122,7 @@ class PrayerTimesScreen extends StatelessWidget {
               ],
               if (times == null && prayers.error == null) ...<Widget>[
                 const SizedBox(height: 40),
-                const Center(
-                  child: CircularProgressIndicator(color: RedaColors.gold),
-                ),
+                const Center(child: CircularProgressIndicator(color: RedaColors.gold)),
               ],
               if (times != null) ...<Widget>[
                 const SizedBox(height: 18),
@@ -171,31 +181,36 @@ class PrayerTimesScreen extends StatelessWidget {
                   );
                 }),
                 const SizedBox(height: 12),
-                Text(
+                const Text(
                   'الشروق بيظهر بوقته في الجدول، بس هو مش صلاة، فمش بيظهر كـ«الصلاة الجاية».',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: RedaColors.muted.withValues(alpha: 0.9),
-                    fontSize: 11.5,
-                    height: 1.8,
-                  ),
+                  style: TextStyle(color: RedaColors.muted, fontSize: 11.5, height: 1.8),
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  prayers.updatedAt == null
-                      ? 'المصدر: Aladhan API · طريقة رابطة العالم الإسلامي'
-                      : 'آخر تحديث من الشبكة: ${_timeOf(prayers.updatedAt!)}',
+                  prayers.fromCache
+                      ? 'آخر مواقيت محفوظة لـ ${times.city}'
+                      : 'الطريقة: ${times.methodName} · المصدر: Aladhan API',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: RedaColors.muted.withValues(alpha: 0.8),
                     fontSize: 11,
                   ),
                 ),
+                if (prayers.updatedAt != null && !prayers.fromCache)
+                  Text(
+                    'آخر تحديث من الشبكة: ${_timeOf(prayers.updatedAt!)}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: RedaColors.muted.withValues(alpha: 0.8),
+                      fontSize: 11,
+                    ),
+                  ),
               ],
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 

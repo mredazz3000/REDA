@@ -138,6 +138,20 @@ class QiblaController extends ChangeNotifier {
     await start();
   }
 
+  /// Fetches a fresh location through the same gate used by the Qibla screen.
+  /// It does not start the compass stream or reuse a saved fallback fix.
+  Future<LocationFix> requestCurrentLocation() async {
+    final LocationResult result = await _location.acquire();
+    final LocationFix? fix = result.fix;
+    if (result.outcome == LocationOutcome.ready && fix != null && !result.usingSaved) {
+      return fix;
+    }
+    throw QiblaException(
+      'location_unavailable',
+      result.message ?? 'مقدرناش نحدد موقعك دلوقتي.',
+    );
+  }
+
   Future<void> _listenToCompass() async {
     try {
       final bool available = await _platform.hasCompass();

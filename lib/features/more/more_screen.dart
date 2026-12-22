@@ -107,7 +107,7 @@ class MoreScreen extends StatelessWidget {
         icon: Icons.settings_rounded,
         label: 'الإعدادات',
         state: FeatureState.ready,
-        open: () => SettingsScreen(settings: settings),
+        open: () => SettingsScreen(settings: settings, prayers: prayers),
       ),
     ];
 
