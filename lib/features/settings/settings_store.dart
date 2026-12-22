@@ -11,12 +11,31 @@ class SettingsStore extends ChangeNotifier {
 
   static const String _showGuideKey = 'settings.showGuide';
   static const String _prayerLocationKey = 'settings.prayerLocation.v1';
+  static const String _adhanEnabledKey = 'settings.adhanEnabled';
+  static const String _adhanRingThroughSilentKey = 'settings.adhanRingThroughSilent';
 
   final SharedPreferences _prefs;
   PrayerLocation _prayerLocation;
 
   bool get showGuide => _prefs.getBool(_showGuideKey) ?? true;
   PrayerLocation get prayerLocation => _prayerLocation;
+
+  /// أذان الصلوات الخمس متفعّل.
+  bool get adhanEnabled => _prefs.getBool(_adhanEnabledKey) ?? false;
+
+  /// الأذان يرن حتى لو الموبايل صامت أو على وضع عدم الإزعاج.
+  bool get adhanRingThroughSilent =>
+      _prefs.getBool(_adhanRingThroughSilentKey) ?? false;
+
+  Future<void> setAdhanEnabled(bool value) async {
+    await _prefs.setBool(_adhanEnabledKey, value);
+    notifyListeners();
+  }
+
+  Future<void> setAdhanRingThroughSilent(bool value) async {
+    await _prefs.setBool(_adhanRingThroughSilentKey, value);
+    notifyListeners();
+  }
 
   Future<void> setShowGuide(bool value) async {
     await _prefs.setBool(_showGuideKey, value);

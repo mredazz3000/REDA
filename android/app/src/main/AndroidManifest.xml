@@ -26,6 +26,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
 
+    <!-- الأذان: «الوصول إلى وضع عدم الإزعاج». بنديها للمستخدم بنفسه من
+         إعدادات أندرويد لما يفعّل خيار «يرن حتى لو الموبايل صامت». -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
+
     <!-- الميزتين بيشتغلوا من غيرهم: التطبيق بيفضل متاح على أي موبايل. -->
     <uses-feature android:name="android.hardware.sensor.compass" android:required="false"/>
     <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
@@ -99,6 +103,21 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
                 <action android:name="android.intent.action.TIME_SET"/>
                 <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
+        </receiver>
+
+        <!-- الأذان: خدمة صوت في المقدمة بتشتغل من المنبه الدقيق. -->
+        <service
+            android:name=".adhan.AdhanService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"/>
+
+        <!-- الأذان: بيصحى من AlarmManager وقت كل صلاة. -->
+        <receiver
+            android:name=".adhan.AdhanReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
             </intent-filter>
         </receiver>
 
