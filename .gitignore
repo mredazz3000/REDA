@@ -46,3 +46,8 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# صور فروق اختبارات الـ golden (بتتولد محليًا)
+test/failures/
+test/goldens/
+test/golden_test.dart
