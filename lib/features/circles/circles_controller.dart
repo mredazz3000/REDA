@@ -1,0 +1,314 @@
+/// حالة شاشة الحلقات: تحميل، جاهز، مفيش اتصال، أو خطأ.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'circle_models.dart';
+import 'circles_repository.dart';
+import 'circles_service.dart';
+
+/// الحالة العامة لشاشة الحلقات.
+enum CirclesStatus {
+  /// لسه بيجهّز.
+  loading,
+
+  /// جاهز، والبيانات من السيرفر.
+  ready,
+
+  /// آخر حاجة وصلت من الكاش، ومفيش اتصال.
+  offline,
+
+  /// حصل خطأ، والرسالة في [CirclesController.errorMessage].
+  error,
+}
+
+/// كل اللي شاشة الحلقات محتاجاه، من غير أي واجهة.
+class CirclesController extends ChangeNotifier {
+  CirclesController({CirclesRepository? repository})
+      : _repository = repository ?? defaultCirclesRepository();
+
+  final CirclesRepository _repository;
+
+  CirclesStatus _status = CirclesStatus.loading;
+  String _errorMessage = '';
+  String _displayName = '';
+  String _uid = '';
+  List<CircleSummary> _myCircles = const <CircleSummary>[];
+  Circle? _circle;
+  bool _circleFromCache = false;
+  bool _busy = false;
+  int? _busyJuz;
+  StreamSubscription<CircleSnapshot>? _circleSub;
+  StreamSubscription<List<CircleSummary>>? _listSub;
+  bool _initialised = false;
+  bool _disposed = false;
+
+  CirclesStatus get status => _status;
+  String get errorMessage => _errorMessage;
+  String get displayName => _displayName;
+  String get uid => _uid;
+  List<CircleSummary> get myCircles => List<CircleSummary>.unmodifiable(_myCircles);
+  Circle? get circle => _circle;
+  bool get circleFromCache => _circleFromCache;
+  bool get busy => _busy;
+  int? get busyJuz => _busyJuz;
+
+  /// هل المستخدم عنده اسم عرض محفوظ؟
+  bool get hasDisplayName => _displayName.trim().length >= 2;
+
+  void _set(CirclesStatus status, {String message = ''}) {
+    _status = status;
+    _errorMessage = message;
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  /// بيجهّز كل حاجة: تسجيل مجهول، اسم العرض، وقائمة الحلقات.
+  Future<void> init() async {
+    if (_initialised) {
+      return;
+    }
+    _initialised = true;
+    _set(CirclesStatus.loading);
+    try {
+      _uid = await _repository.ensureSignedIn();
+      _displayName = await _repository.displayName();
+      _listSub = _repository.watchMyCircles().listen(
+        (List<CircleSummary> list) {
+          _myCircles = list;
+          if (_status == CirclesStatus.loading) {
+            _set(CirclesStatus.ready);
+          } else if (!_disposed) {
+            notifyListeners();
+          }
+        },
+        onError: (Object error) => _fail(error),
+      );
+      _set(CirclesStatus.ready);
+    } catch (error) {
+      _fail(error);
+    }
+  }
+
+  void _fail(Object error) {
+    if (error is CirclesException) {
+      if (error.error == CirclesError.offline) {
+        _set(CirclesStatus.offline, message: error.message);
+        return;
+      }
+      _set(CirclesStatus.error, message: error.message);
+      return;
+    }
+    _set(CirclesStatus.error, message: 'حصلت مشكلة، والعملية ما تمتش.');
+  }
+
+  /// بيحفظ اسم العرض.
+  Future<bool> saveDisplayName(String name) async {
+    final String trimmed = name.trim();
+    if (trimmed.length < 2) {
+      _set(CirclesStatus.error, message: 'الاسم لازم يبقى حرفين على الأقل.');
+      return false;
+    }
+    try {
+      await _repository.setDisplayName(trimmed);
+      _displayName = trimmed;
+      _errorMessage = '';
+      if (!_disposed) {
+        notifyListeners();
+      }
+      return true;
+    } catch (error) {
+      _fail(error);
+      return false;
+    }
+  }
+
+  /// بينشئ حلقة. بيرجع الحلقة الجديدة لو نجحت، وnull لو فشلت.
+  Future<Circle?> createCircle(String name) async {
+    final String trimmed = name.trim();
+    if (trimmed.length < 2) {
+      _set(CirclesStatus.error, message: 'اسم الحلقة لازم يبقى حرفين على الأقل.');
+      return null;
+    }
+    if (!hasDisplayName) {
+      _set(CirclesStatus.error, message: 'اكتب اسمك الأول عشان الناس تعرف مين بيقرأ.');
+      return null;
+    }
+    _busy = true;
+    if (!_disposed) {
+      notifyListeners();
+    }
+    try {
+      final Circle created = await _repository.createCircle(
+        name: trimmed,
+        displayName: _displayName,
+      );
+      _errorMessage = '';
+      _status = CirclesStatus.ready;
+      return created;
+    } catch (error) {
+      _fail(error);
+      return null;
+    } finally {
+      _busy = false;
+      if (!_disposed) {
+        notifyListeners();
+      }
+    }
+  }
+
+  /// بينضم بكود دعوة.
+  Future<Circle?> joinByCode(String code) async {
+    if (!hasDisplayName) {
+      _set(CirclesStatus.error, message: 'اكتب اسمك الأول عشان الناس تعرف مين بيقرأ.');
+      return null;
+    }
+    _busy = true;
+    if (!_disposed) {
+      notifyListeners();
+    }
+    try {
+      final Circle joined = await _repository.joinByCode(
+        code: code,
+        displayName: _displayName,
+      );
+      _errorMessage = '';
+      _status = CirclesStatus.ready;
+      return joined;
+    } catch (error) {
+      _fail(error);
+      return null;
+    } finally {
+      _busy = false;
+      if (!_disposed) {
+        notifyListeners();
+      }
+    }
+  }
+
+  /// بيفتح حلقة ويبدأ يسمع تغييراتها.
+  Future<void> openCircle(String circleId) async {
+    await _circleSub?.cancel();
+    _circle = null;
+    _circleFromCache = false;
+    if (!_disposed) {
+      notifyListeners();
+    }
+    _circleSub = _repository.watchCircle(circleId).listen(
+      (CircleSnapshot snapshot) {
+        _circle = snapshot.circle;
+        _circleFromCache = snapshot.fromCache;
+        if (snapshot.fromCache) {
+          _status = CirclesStatus.offline;
+          _errorMessage = CirclesException(CirclesError.offline).message;
+        } else if (_status == CirclesStatus.offline) {
+          _status = CirclesStatus.ready;
+          _errorMessage = '';
+        }
+        if (!_disposed) {
+          notifyListeners();
+        }
+      },
+      onError: (Object error) => _fail(error),
+    );
+  }
+
+  void closeCircle() {
+    _circleSub?.cancel();
+    _circleSub = null;
+    _circle = null;
+    _circleFromCache = false;
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  /// بيحجز جزء. بيرجع true لو الحجز تم فعلاً على السيرفر.
+  Future<bool> claim(int number) => _juzAction(number, () async {
+        await _repository.claimJuz(
+          circleId: _circle!.id,
+          number: number,
+          displayName: _displayName,
+        );
+      });
+
+  /// بيفك حجز جزء.
+  Future<bool> release(int number) => _juzAction(number, () async {
+        await _repository.releaseJuz(circleId: _circle!.id, number: number);
+      });
+
+  /// بيعلّم الجزء كمكتمل.
+  Future<bool> markDone(int number) => _juzAction(number, () async {
+        await _repository.markJuzDone(circleId: _circle!.id, number: number);
+      });
+
+  Future<bool> _juzAction(int number, Future<void> Function() action) async {
+    if (_circle == null) {
+      _set(CirclesStatus.error, message: 'الحلقة لسه بتتحمّل، جرّب تاني بعد لحظة.');
+      return false;
+    }
+    if (_busy) {
+      return false;
+    }
+    _busy = true;
+    _busyJuz = number;
+    _errorMessage = '';
+    if (!_disposed) {
+      notifyListeners();
+    }
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      _fail(error);
+      return false;
+    } finally {
+      _busy = false;
+      _busyJuz = null;
+      if (!_disposed) {
+        notifyListeners();
+      }
+    }
+  }
+
+  /// كود دعوة الحلقة.
+  Future<String?> inviteCode(String circleId) => _repository.inviteCode(circleId);
+
+  /// بيبدأ ختمة جديدة بعد ما الـ٣٠ جزء يخلصوا.
+  Future<Circle?> startNewCircle() async {
+    final Circle? current = _circle;
+    if (current == null) {
+      return null;
+    }
+    _busy = true;
+    if (!_disposed) {
+      notifyListeners();
+    }
+    try {
+      final Circle created = await _repository.startNewCircle(
+        previousCircleId: current.id,
+        displayName: _displayName,
+      );
+      return created;
+    } catch (error) {
+      _fail(error);
+      return null;
+    } finally {
+      _busy = false;
+      if (!_disposed) {
+        notifyListeners();
+      }
+    }
+  }
+
+  /// بيوقف كل الاستماعات.
+  void dispose() {
+    _disposed = true;
+    _circleSub?.cancel();
+    _listSub?.cancel();
+    super.dispose();
+  }
+}

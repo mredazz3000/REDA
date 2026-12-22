@@ -1,0 +1,140 @@
+rules_version = '2';
+
+// قواعد أمان Firestore لحلقات رضا.
+//
+// الفكرة: الحلقة مقفولة على اللي انضم ليها، والجزء بيتحجز مرة واحدة بس،
+// وصاحبه هو الوحيد اللي يقدر يغيّر حالته أو يسيبه.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // هل اللي بيكتب عضو في الحلقة دي؟
+    function isMember(circleId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/circles/$(circleId)/members/$(request.auth.uid));
+    }
+
+    function circleDoc(circleId) {
+      return get(/databases/$(database)/documents/circles/$(circleId)).data;
+    }
+
+    function codeDoc(code) {
+      return get(/databases/$(database)/documents/inviteCodes/$(code)).data;
+    }
+
+    function validCode(code) {
+      return code is string && code.matches('^[A-HJ-NP-Z2-9]{6}$');
+    }
+
+    function validName(name) {
+      return name is string && name.size() >= 2 && name.size() <= 40;
+    }
+
+    // ---------- الحلقة ----------
+    match /circles/{circleId} {
+      // القراءة للأعضاء بس.
+      allow read: if isMember(circleId);
+
+      // الإنشاء: أي مستخدم مسجل، بشرط إنه هو اللي أنشأها وبشكل بيانات صحيح.
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && validName(request.resource.data.name)
+        && request.resource.data.createdAt == request.time;
+
+      // الحلقة نفسها مش بتتعدل ومش بتتمسح: التقدّم والحالة محسوبين من الأجزاء.
+      allow update, delete: if false;
+    }
+
+    // ---------- الأعضاء ----------
+    match /circles/{circleId}/members/{memberId} {
+      allow read: if isMember(circleId);
+
+      // الانضمام: لازم تكون بتحط نفسك، ومعاك كود الدعوة بتاع صاحب الحلقة.
+      allow create: if signedIn()
+        && memberId == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && validName(request.resource.data.name)
+        && exists(/databases/$(database)/documents/circles/$(circleId))
+        && request.resource.data.code is string
+        && validCode(request.resource.data.code)
+        && exists(/databases/$(database)/documents/inviteCodes/$(request.resource.data.code))
+        && codeDoc(request.resource.data.code).circleId == circleId
+        && codeDoc(request.resource.data.code).createdBy == circleDoc(circleId).createdBy;
+
+      // تعديل الاسم بتاعك انت بس، ومن غير ما تلمس أي حاجة تانية.
+      allow update: if memberId == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.code == resource.data.code
+        && validName(request.resource.data.name);
+
+      // مفيش خروج من حلقة ولا طرد في النسخة دي.
+      allow delete: if false;
+    }
+
+    // ---------- الأجزاء ----------
+    match /circles/{circleId}/juz/{juzNumber} {
+      allow read: if isMember(circleId);
+
+      // الحجز: عضو، بيحجز لنفسه، جزء رقمه صح، وحالته «قيد القراءة».
+      // الإنشاء في Firestore بينجح بس لو المستند مش موجود، فجزء محجوز
+      // مستحيل يتحجز تاني — والقيد ده هو اللي بيتحقق على السيرفر.
+      allow create: if isMember(circleId)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.state == 'reading'
+        && validName(request.resource.data.ownerName)
+        && request.resource.data.number is int
+        && request.resource.data.number >= 1
+        && request.resource.data.number <= 30
+        && string(request.resource.data.number) == juzNumber;
+
+      // إنهاء القراءة: صاحب الجزء بس، ومن «قيد القراءة» لـ«مكتمل» بس،
+      // ومن غير ما يغيّر صاحب الجزء ولا اسمه ولا رقمه.
+      allow update: if isMember(circleId)
+        && resource.data.ownerUid == request.auth.uid
+        && resource.data.state == 'reading'
+        && request.resource.data.state == 'done'
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.ownerName == resource.data.ownerName
+        && request.resource.data.number == resource.data.number;
+
+      // فك الحجز: صاحب الجزء بس.
+      allow delete: if isMember(circleId) && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // ---------- أكواد الدعوة ----------
+    match /inviteCodes/{code} {
+      // أي مستخدم مسجل يقدر يقرأ الكود عشان يعرف الحلقة.
+      allow read: if signedIn();
+
+      // الكود بيتعمل من صاحب الحلقة بس، ومربوط بحلقته.
+      allow create: if signedIn()
+        && validCode(code)
+        && request.resource.data.code == code
+        && request.resource.data.circleId is string
+        && request.resource.data.createdBy == request.auth.uid
+        && exists(/databases/$(database)/documents/circles/$(request.resource.data.circleId))
+        && circleDoc(request.resource.data.circleId).createdBy == request.auth.uid;
+
+      allow update, delete: if false;
+    }
+
+    // ---------- سجل الحلقات بتاع كل مستخدم ----------
+    match /users/{uid}/circles/{circleId} {
+      allow read: if signedIn() && uid == request.auth.uid;
+      allow create: if signedIn()
+        && uid == request.auth.uid
+        && request.resource.data.circleId == circleId
+        && isMember(circleId);
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // أي حاجة تانية: ممنوعة.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

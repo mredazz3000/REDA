@@ -83,31 +83,24 @@ void main() {
     await disposeReda(tester);
   });
 
-  testWidgets('الحلقات: معاينة واضحة، بدون أسماء وهمية، والحجز مش مفعّل', (
+  testWidgets('الحلقات: شاشة حقيقية، ومن غير نت بتقول الحقيقة مش بتدّعي', (
     WidgetTester tester,
   ) async {
     await pumpReda(tester);
     await tapTab(tester, 'الحلقات');
 
     expect(find.byType(CirclesScreen), findsOneWidget);
-    expect(find.textContaining('معاينة الواجهة'), findsOneWidget);
-    expect(find.text('مفيش حلقات حقيقية لسه'), findsOneWidget);
 
-    // ٣٠ جزء في المعاينة، كلهم «متاح» بدون أسماء.
-    expect(find.text('الجزء ١'), findsOneWidget);
-    expect(find.text('الجزء ٣٠'), findsOneWidget);
+    // الأزرار حقيقية وبأسمائها، مش أزرار شرح.
+    expect(find.text('إنشاء حلقة'), findsOneWidget);
+    expect(find.text('انضم بكود'), findsOneWidget);
+    expect(find.text('حلقاتي'), findsOneWidget);
 
-    // زر الإنشاء بيفتح شرح، مش بينشئ حلقة وهمية.
-    await tester.dragUntilVisible(
-      find.text('إنشاء حلقة'),
-      find.descendant(of: find.byType(CirclesScreen), matching: find.byType(ListView)).first,
-      const Offset(0, -220),
-    );
-    await tester.pump();
-    await tester.tap(find.text('إنشاء حلقة'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(find.textContaining('نظام المزامنة'), findsWidgets);
+    // في الاختبار مفيش Firebase متاح، فالشاشة بتقول «مفيش اتصال» بدل ما تدّعي
+    // إن فيه حلقات أو تقدّم. مفيش أسماء ولا أجزاء وهمية.
+    expect(find.text('مفيش اتصال بالإنترنت'), findsOneWidget);
+    expect(find.text('الجزء ١'), findsNothing);
+    expect(find.textContaining('معاينة'), findsNothing);
 
     await disposeReda(tester);
   });
