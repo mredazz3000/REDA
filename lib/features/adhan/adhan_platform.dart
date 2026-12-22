@@ -14,8 +14,9 @@ abstract class AdhanPlatform {
 
   Future<AdhanStatus> cancel();
 
-  /// بيشغّل الأذان دلوقتي، عشان المستخدم يسمعه قبل ما يعتمد عليه.
-  Future<AdhanStatus> playNow();
+  /// بيشغّل الأذان دلوقتي بالصوت المطلوب، عشان المستخدم يسمعه قبل ما
+  /// يعتمد عليه. [voiceAsset] مسار الملف جوه أصول التطبيق.
+  Future<AdhanStatus> playNow(String voiceAsset);
 
   Future<AdhanStatus> stop();
 
@@ -77,7 +78,8 @@ class MethodChannelAdhanPlatform implements AdhanPlatform {
   Future<AdhanStatus> cancel() => _call('cancel');
 
   @override
-  Future<AdhanStatus> playNow() => _call('playNow');
+  Future<AdhanStatus> playNow(String voiceAsset) =>
+      _call('playNow', <String, Object?>{'voice': voiceAsset});
 
   @override
   Future<AdhanStatus> stop() => _call('stop');

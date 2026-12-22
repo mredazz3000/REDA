@@ -48,13 +48,17 @@ class AdhanChannel(private val activity: Activity) : MethodChannel.MethodCallHan
                 result.success(statusMap())
             }
             "playNow" -> {
+                val voice = AdhanAssets.normalize(call.argument<String>("voice"))
                 AdhanService.play(
                     activity,
                     "تجربة",
                     "تجربة",
                     AdhanScheduler.ringThroughSilent(activity),
+                    voice,
                 )
-                result.success(statusMap() + mapOf("playing" to true))
+                result.success(
+                    statusMap() + mapOf("playing" to true, "playingVoice" to voice),
+                )
             }
             "stop" -> {
                 AdhanService.stop(activity)
@@ -143,6 +147,7 @@ class AdhanChannel(private val activity: Activity) : MethodChannel.MethodCallHan
             "nextAt" to next?.get("at"),
             "nextPrayer" to next?.get("name"),
             "playing" to AdhanService.isPlaying(),
+            "playingVoice" to AdhanService.currentVoice(),
         )
     }
 

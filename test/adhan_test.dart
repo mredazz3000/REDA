@@ -7,6 +7,7 @@ import 'package:reda/features/adhan/adhan_models.dart';
 import 'package:reda/features/adhan/adhan_platform.dart';
 import 'package:reda/features/adhan/adhan_schedule.dart';
 import 'package:reda/features/adhan/adhan_screen.dart';
+import 'package:reda/features/adhan/adhan_voices.dart';
 import 'package:reda/features/prayer/prayer_controller.dart';
 import 'package:reda/features/prayer/prayer_location.dart';
 import 'package:reda/features/settings/settings_store.dart';
@@ -31,6 +32,7 @@ class FakeAdhanPlatform implements AdhanPlatform {
   int scheduleCalls = 0;
   int cancelCalls = 0;
   int playCalls = 0;
+  String? lastPlayedVoice;
   bool dndOpened = false;
   List<AdhanSlot> lastSlots = const <AdhanSlot>[];
   bool lastRingThrough = false;
@@ -49,6 +51,7 @@ class FakeAdhanPlatform implements AdhanPlatform {
         nextAt: scheduled && lastSlots.isNotEmpty ? lastSlots.first.at : null,
         nextPrayer: scheduled && lastSlots.isNotEmpty ? lastSlots.first.name : null,
         playing: playing,
+        playingVoice: playing ? lastPlayedVoice : null,
       );
 
   @override
@@ -77,8 +80,9 @@ class FakeAdhanPlatform implements AdhanPlatform {
   }
 
   @override
-  Future<AdhanStatus> playNow() async {
+  Future<AdhanStatus> playNow(String voiceAsset) async {
     playCalls++;
+    lastPlayedVoice = voiceAsset;
     playing = true;
     return _status;
   }
@@ -300,6 +304,59 @@ void main() {
       expect(platform.cancelCalls, 1);
       expect(controller.armed, isFalse);
     });
+
+    test('الصوت المختار بيتسجل مع كل صلاة', () async {
+      final SettingsStore settings = await store();
+      final FakeAdhanPlatform platform = FakeAdhanPlatform();
+      final AdhanController controller = AdhanController(
+        settings: settings,
+        prayers: prayers(),
+        platform: platform,
+        clock: () => DateTime(2026, 12, 22, 12, 0),
+      );
+
+      await controller.setEnabled(true);
+      expect(
+        platform.lastSlots.every(
+          (AdhanSlot slot) => slot.voice == kAdhanVoiceAaqib.bundledAsset,
+        ),
+        isTrue,
+      );
+
+      await controller.selectVoice('isaac');
+
+      expect(settings.adhanVoiceId, 'isaac');
+      expect(controller.voice.id, 'isaac');
+      // إعادة تسجيل عشان الصلاة الجاية تبقى بالصوت الجديد.
+      expect(platform.scheduleCalls, 2);
+      expect(
+        platform.lastSlots.every(
+          (AdhanSlot slot) => slot.voice == kAdhanVoiceIsaac.bundledAsset,
+        ),
+        isTrue,
+      );
+    });
+
+    test('السماع بيشغّل الصوت المطلوب نفسه وبيفصله تاني', () async {
+      final SettingsStore settings = await store();
+      final FakeAdhanPlatform platform = FakeAdhanPlatform();
+      final AdhanController controller = AdhanController(
+        settings: settings,
+        prayers: prayers(),
+        platform: platform,
+        clock: () => DateTime(2026, 12, 22, 12, 0),
+      );
+
+      await controller.previewVoice(kAdhanVoiceAsim);
+      expect(platform.lastPlayedVoice, kAdhanVoiceAsim.bundledAsset);
+      expect(controller.isVoicePlaying(kAdhanVoiceAsim), isTrue);
+      expect(controller.isVoicePlaying(kAdhanVoiceIsaac), isFalse);
+
+      await controller.previewVoice(kAdhanVoiceAsim);
+      expect(controller.playing, isFalse);
+      // السماع مش بيغيّر الصوت المختار.
+      expect(settings.adhanVoiceId, 'aaqib');
+    });
   });
 
   group('شاشة الأذان', () {
@@ -335,14 +392,63 @@ void main() {
 
       expect(find.text('يرن حتى لو الموبايل صامت'), findsOneWidget);
       expect(find.textContaining('الصامت التام'), findsWidgets);
-      expect(find.text('اسمع الأذان'), findsOneWidget);
 
-      await tester.tap(find.byType(Switch).last);
+      await tester.tap(find.byKey(const ValueKey<String>('adhan-ring-through')));
       await tester.pump(const Duration(milliseconds: 60));
 
       expect(settings.adhanRingThroughSilent, isTrue);
       expect(platform.dndOpened, isTrue);
       expect(find.textContaining('صلاحية عدم الإزعاج'), findsWidgets);
+
+      controller.dispose();
+    });
+
+    testWidgets('قايمة الأصوات بتعرض الاسم والرخصة، والاختيار بيتحفظ', (
+      WidgetTester tester,
+    ) async {
+      // شاشة طويلة: بنكبّر مساحة الاختبار عشان كل البطاقات تبقى على الشاشة.
+      tester.view.physicalSize = const Size(1000, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SettingsStore settings = await SettingsStore.instance();
+      final FakeAdhanPlatform platform = FakeAdhanPlatform();
+      final AdhanController controller = AdhanController(
+        settings: settings,
+        prayers: PrayerController(service: okService()),
+        platform: platform,
+        clock: () => DateTime(2026, 12, 22, 12, 0),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildRedaTheme(),
+          locale: const Locale('ar'),
+          supportedLocales: const <Locale>[Locale('ar')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          builder: (BuildContext context, Widget? child) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: child ?? const SizedBox.shrink(),
+          ),
+          home: AdhanScreen(
+            prayers: PrayerController(service: okService()),
+            settings: settings,
+            controller: controller,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 120));
+
+      // كل صوت باسمه ورخصته.
+      expect(find.text('عاصم جاويد'), findsOneWidget);
+      expect(find.text('إسحاق أيوديلي'), findsOneWidget);
+      expect(find.textContaining('CC BY-SA 4.0'), findsOneWidget);
+
+      await tester.tap(find.text('عاصم جاويد'));
+      await tester.pump(const Duration(milliseconds: 60));
+
+      expect(settings.adhanVoiceId, 'asim');
+      expect(controller.voice.id, 'asim');
 
       controller.dispose();
     });

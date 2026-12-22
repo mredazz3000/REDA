@@ -2,8 +2,8 @@ name: reda
 description: "REDA | رضا — تطبيق إسلامي متكامل للمسلم المصري."
 publish_to: 'none'
 
-# النسخة ١.٤.١٢: أذان الصلوات الخمس، بمواقيت بتتحسب على الموبايل نفسه.
-version: 1.4.12+20
+# النسخة ١.٤.١٣: أصوات أذان متعددة، كل واحد برخصته، والفجر له أذانه.
+version: 1.4.13+21
 
 environment:
   sdk: ^3.14.3
@@ -50,6 +50,9 @@ flutter:
     - assets/fonts/OFL-AmiriQuran.txt
     - assets/cities/
     - assets/adhan/adhan.mp3
+    - assets/adhan/adhan_asim.mp3
+    - assets/adhan/adhan_isaac.ogg
+    - assets/adhan/LICENCE.txt
 
   fonts:
     # خط المصحف: Amiri Quran، لنص القرآن فقط (مش للواجهة).

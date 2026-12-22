@@ -10,6 +10,7 @@ import '../prayer/prayer_time.dart' show to12Hour;
 import '../settings/settings_store.dart';
 import 'adhan_controller.dart';
 import 'adhan_models.dart';
+import 'adhan_voices.dart';
 
 /// شاشة الأذان: بتشغّله وتقفله، وبتقول الحقيقة عن الصامت وعدم الإزعاج.
 class AdhanScreen extends StatefulWidget {
@@ -112,7 +113,7 @@ class _AdhanScreenState extends State<AdhanScreen> with WidgetsBindingObserver {
           const SizedBox(height: 12),
           _SilentCard(controller: c),
           const SizedBox(height: 12),
-          _TestCard(controller: c),
+          _VoicesCard(controller: c),
           const SizedBox(height: 12),
           const _InfoCard(
             icon: Icons.calculate_rounded,
@@ -131,9 +132,9 @@ class _AdhanScreenState extends State<AdhanScreen> with WidgetsBindingObserver {
           const SizedBox(height: 12),
           const _InfoCard(
             icon: Icons.music_note_rounded,
-            text: 'التسجيل: أذان بصوت عاقب عزيز، مرفوع على ويكيميديا كومنز '
-                'برخصة CC0 (ملكية عامة). الرخصة مش بتطلب نسبة، وبنذكرها عشان '
-                'تبقى معروفة.',
+            text: 'كل تسجيل هنا رخصته مكتوبة جنبه، ومفيش تسجيل دخل التطبيق من '
+                'غير رخصة نعرف مصدرها. نص الرخصة كامل موجود مع ملفات الصوت جوه '
+                'التطبيق.',
           ),
         ],
       ),
@@ -206,6 +207,7 @@ class _AdhanScreenState extends State<AdhanScreen> with WidgetsBindingObserver {
                 ),
               ),
               Switch(
+                key: const ValueKey<String>('adhan-enabled'),
                 value: c.enabled,
                 onChanged: c.busy
                     ? null
@@ -263,6 +265,7 @@ class _SilentCard extends StatelessWidget {
                 ),
               ),
               Switch(
+                key: const ValueKey<String>('adhan-ring-through'),
                 value: controller.ringThroughSilent,
                 onChanged: controller.busy
                     ? null
@@ -336,34 +339,44 @@ class _SilentCard extends StatelessWidget {
   }
 }
 
-/// سماع الأذان قبل الاعتماد عليه.
-class _TestCard extends StatelessWidget {
-  const _TestCard({required this.controller});
+/// أصوات الأذان: كل صوت باسمه ورخصته، وتقدر تسمع أي واحد قبل ما تختاره.
+class _VoicesCard extends StatelessWidget {
+  const _VoicesCard({required this.controller});
 
   final AdhanController controller;
 
   @override
   Widget build(BuildContext context) {
+    final AdhanVoice selected = controller.voice;
     return RedaCard(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text(
-            'اسمع الأذان',
-            style: TextStyle(
-              color: RedaColors.ink,
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-            ),
+          const Row(
+            children: <Widget>[
+              Icon(Icons.record_voice_over_rounded, color: RedaColors.gold, size: 18),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'صوت الأذان',
+                  style: TextStyle(
+                    color: RedaColors.ink,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           const Text(
-            'بيشغّل نفس التسجيل اللي هيرن وقت الصلاة، وبينفع تقفله في أي لحظة.',
+            'ده الصوت اللي هيرن في الصلوات الخمس. كل الأصوات متحمّلة مع التطبيق، '
+            'فمفيش تنزيل ولا نت. اسمع أي واحد قبل ما تختاره.',
             style: TextStyle(color: RedaColors.muted, fontSize: 12, height: 1.8),
           ),
           const SizedBox(height: 12),
-          if (controller.playing)
+          if (controller.isVoicePlaying(selected))
             GoldButton(
               label: 'إيقاف الأذان',
               icon: Icons.stop_rounded,
@@ -376,7 +389,99 @@ class _TestCard extends StatelessWidget {
               onTap: controller.playTest,
               expand: true,
             ),
+          const SizedBox(height: 6),
+          Text(
+            'اللي شغّال دلوقتي: ${selected.name}',
+            style: const TextStyle(color: RedaColors.muted, fontSize: 11.5),
+          ),
+          const SizedBox(height: 10),
+          for (int i = 0; i < kAdhanVoices.length; i++) ...<Widget>[
+            if (i > 0) const Divider(height: 18, color: RedaColors.greenDeep),
+            _VoiceRow(
+              voice: kAdhanVoices[i],
+              selected: kAdhanVoices[i].id == selected.id,
+              playing: controller.isVoicePlaying(kAdhanVoices[i]),
+              onSelect: controller.busy
+                  ? null
+                  : () => controller.selectVoice(kAdhanVoices[i].id),
+              onPlay: controller.busy
+                  ? null
+                  : () => controller.previewVoice(kAdhanVoices[i]),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+/// صوت واحد في القايمة: الاسم، الرخصة، وزرار يسمعه.
+class _VoiceRow extends StatelessWidget {
+  const _VoiceRow({
+    required this.voice,
+    required this.selected,
+    required this.playing,
+    required this.onSelect,
+    required this.onPlay,
+  });
+
+  final AdhanVoice voice;
+  final bool selected;
+  final bool playing;
+  final VoidCallback? onSelect;
+  final VoidCallback? onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onSelect,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: <Widget>[
+            Icon(
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: selected ? RedaColors.gold : RedaColors.muted,
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    voice.name,
+                    style: TextStyle(
+                      color: RedaColors.ink,
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${voice.length} · ${voice.licence}',
+                    style: const TextStyle(
+                      color: RedaColors.muted,
+                      fontSize: 11,
+                      height: 1.6,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: onPlay,
+              tooltip: playing ? 'إيقاف' : 'اسمع',
+              icon: Icon(
+                playing ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                color: playing ? RedaColors.goldBright : RedaColors.gold,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

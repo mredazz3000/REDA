@@ -5,6 +5,7 @@ import '../settings/settings_store.dart';
 import 'adhan_models.dart';
 import 'adhan_platform.dart';
 import 'adhan_schedule.dart';
+import 'adhan_voices.dart';
 
 /// عقل شاشة الأذان: بيحسب المواقيت على الجهاز، بيسجّلها في النظام، وبيقول
 /// الحقيقة عن كل حاجة ناقصة (إشعارات، منبهات دقيقة، صلاحية عدم الإزعاج)
@@ -42,6 +43,9 @@ class AdhanController extends ChangeNotifier {
   bool get enabled => _settings.adhanEnabled;
   bool get ringThroughSilent => _settings.adhanRingThroughSilent;
 
+  /// الصوت المختار.
+  AdhanVoice get voice => adhanVoiceFor(_settings.adhanVoiceId);
+
   /// الأذان متضبط فعلاً: مفعّل، الإشعارات مسموحة، وفيه أذان مسجّل في النظام.
   bool get armed =>
       enabled &&
@@ -52,6 +56,13 @@ class AdhanController extends ChangeNotifier {
   String? get nextPrayer => _status?.nextPrayer;
   bool get playing => _status?.playing ?? false;
   bool get dndAccess => _status?.dndAccess ?? false;
+
+  /// مسار الصوت اللي شغال دلوقتي (مش معرّفه، المسار اللي أندرويد بيفتحه).
+  String? get playingVoice => _status?.playingVoice;
+
+  /// بيقول هل الصوت ده هو اللي شغال دلوقتي.
+  bool isVoicePlaying(AdhanVoice voice) =>
+      playing && playingVoice == voice.bundledAsset;
 
   Future<void> load() async {
     await _refreshStatus();
@@ -146,19 +157,40 @@ class AdhanController extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> playTest() async {
+  Future<void> playTest() => _play(voice);
+
+  /// بيشغّل صوت معيّن للتجربة. لو هو نفسه اللي شغال، بيقفله.
+  Future<void> previewVoice(AdhanVoice target) async {
+    if (isVoicePlaying(target)) {
+      await stopPlayback();
+      return;
+    }
+    await _play(target);
+  }
+
+  Future<void> _play(AdhanVoice target) async {
     if (_disposed || _busy) return;
     _busy = true;
     _problem = null;
     _notify();
     try {
-      _status = await _platform.playNow();
+      _status = await _platform.playNow(target.bundledAsset);
     } on AdhanException catch (error) {
       _problem = error.message;
     } finally {
       _busy = false;
       _notify();
     }
+  }
+
+  /// اختيار الصوت. لو الأذان متضبط، بنعيد تسجيله على طول بالصوت الجديد،
+  /// عشان الأذان الجاي يبقى بالصوت اللي المستخدم شايفه قدامه.
+  Future<void> selectVoice(String id) async {
+    if (_disposed) return;
+    if (_settings.adhanVoiceId == id) return;
+    await _settings.setAdhanVoiceId(id);
+    if (enabled) await _scheduleQuietly();
+    _notify();
   }
 
   Future<void> stopPlayback() async {
@@ -207,7 +239,10 @@ class AdhanController extends ChangeNotifier {
       cachedTimings: _prayers.times?.timings,
       cachedDay: _clock(),
     );
-    final List<AdhanSlot> slots = source.slotsFrom(_clock());
+    final List<AdhanSlot> slots = adhanSlotsWithVoices(
+      source.slotsFrom(_clock()),
+      voiceId: _settings.adhanVoiceId,
+    );
     if (slots.isEmpty) {
       _problem = 'مش عارفين نحسب مواقيت الصلاة على الجهاز دلوقتي، '
           'فمفيش أذان هيتسجّل.';
@@ -278,7 +313,10 @@ class AdhanRuntime {
         cachedTimings: prayers.times?.timings,
         cachedDay: now,
       );
-      final List<AdhanSlot> slots = source.slotsFrom(now);
+      final List<AdhanSlot> slots = adhanSlotsWithVoices(
+        source.slotsFrom(now),
+        voiceId: settings.adhanVoiceId,
+      );
       if (slots.isEmpty) return;
       await (platform ?? MethodChannelAdhanPlatform()).schedule(
         slots,
