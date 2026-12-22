@@ -65,6 +65,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'المصادر:\n'
                   '• مواقيت الصلاة: Aladhan API (طريقة رابطة العالم الإسلامي).\n'
                   '• نص القرآن: مشروع تنزيل (tanzil.net) برخصة CC-BY 3.0.\n'
+                  '• التقويم الهجري: تقويم أم القرى (HJCoSA).\n'
+                  '• الأدعية: الصحيحان (المتن العربي) بمراجع من sunnah.com، وآيات من نص تنزيل.\n'
                   '• الخط: Tajawal برخصة SIL Open Font License.',
                   style: TextStyle(color: RedaColors.muted, height: 1.8, fontSize: 12),
                 ),
