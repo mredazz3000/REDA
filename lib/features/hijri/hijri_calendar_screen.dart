@@ -141,13 +141,14 @@ class _HijriCalendarScreenState extends State<HijriCalendarScreen> {
 
   void _showDaySheet(BuildContext context, DateTime date, HijriDate hijri) {
     final List<IslamicOccasion> dayOccasions = occasionsOn(hijri.month, hijri.day);
+    final NextOccasion? next = nextOccasionAfter(hijri);
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       backgroundColor: RedaColors.card,
       builder: (BuildContext context) {
         return Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -166,10 +167,10 @@ class _HijriCalendarScreenState extends State<HijriCalendarScreen> {
                 style: const TextStyle(color: RedaColors.muted, fontSize: 13),
               ),
               if (dayOccasions.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 ...dayOccasions.map(
                   (IslamicOccasion occasion) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.only(bottom: 8),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
@@ -214,7 +215,50 @@ class _HijriCalendarScreenState extends State<HijriCalendarScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
+              Container(height: 1, color: RedaColors.gold.withValues(alpha: 0.12)),
+              const SizedBox(height: 14),
+              Row(
+                children: <Widget>[
+                  const Icon(Icons.event_available_rounded, size: 14, color: RedaColors.goldDeep),
+                  const SizedBox(width: 7),
+                  Text(
+                    'أقرب مناسبة بعد اليوم ده',
+                    style: TextStyle(
+                      color: RedaColors.muted.withValues(alpha: 0.95),
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (next == null)
+                const Text(
+                  'مفيش مناسبة مسجّلة بعد اليوم ده في التقويم.',
+                  style: TextStyle(color: RedaColors.muted, fontSize: 12.5, height: 1.8),
+                )
+              else ...<Widget>[
+                Text(
+                  next.occasion.title,
+                  key: const ValueKey<String>('nextOccasionTitle'),
+                  style: const TextStyle(
+                    color: RedaColors.ink,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${daysAwayText(next.daysAway)} · ${next.hijri.arabic}',
+                  style: const TextStyle(color: RedaColors.gold, fontSize: 12),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  formatGregorianShort(next.date),
+                  style: const TextStyle(color: RedaColors.muted, fontSize: 11.5),
+                ),
+              ],
+              const SizedBox(height: 10),
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton(
@@ -379,7 +423,7 @@ class _WeekdayRow extends StatelessWidget {
                 label,
                 style: TextStyle(
                   color: RedaColors.gold.withValues(alpha: 0.75),
-                  fontSize: 11.5,
+                  fontSize: 10.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),

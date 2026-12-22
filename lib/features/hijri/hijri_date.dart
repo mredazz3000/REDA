@@ -117,14 +117,16 @@ DateTime? dateFromHijri(HijriDate hijri) {
 /// ترتيب اليوم في الأسبوع على الطريقة المصرية: السبت = ٠ … الجمعة = ٦.
 int egyptWeekdayIndex(DateTime date) => (date.weekday + 1) % 7;
 
+/// اختصارات الأيام في رأس التقويم: تلات حروف، عشان كل يوم يبان لوحده.
+/// (حرف واحد كان بيخلّي «السبت» و«الأحد» و«الاثنين» متشابهين.)
 const List<String> kEgyptWeekdayShort = <String>[
-  'س',
-  'ح',
-  'ن',
-  'ث',
-  'ر',
-  'خ',
-  'ج',
+  'سبت',
+  'أحد',
+  'اثن',
+  'ثلا',
+  'أرب',
+  'خمي',
+  'جمع',
 ];
 
 /// أسماء الأيام كاملة بنفس الترتيب (السبت الأول).
@@ -157,4 +159,13 @@ List<DateTime> hijriMonthDays(int year, int month) {
   final int maxIndex = (kUmmAlQuraLastYear - kUmmAlQuraFirstYear + 1) * 12 - 1;
   if (total < 0 || total > maxIndex) return null;
   return (year: kUmmAlQuraFirstYear + total ~/ 12, month: total % 12 + 1);
+}
+
+/// «بعد يوم واحد» / «بعد يومين» / «بعد ١٤ يوم» / «بعد ٤٠ يوم».
+String daysAwayText(int days) {
+  if (days <= 0) return 'النهاردة';
+  if (days == 1) return 'بعد يوم واحد';
+  if (days == 2) return 'بعد يومين';
+  if (days <= 10) return 'بعد ${arabicNumber(days)} أيام';
+  return 'بعد ${arabicNumber(days)} يوم';
 }

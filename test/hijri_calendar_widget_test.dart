@@ -85,6 +85,12 @@ void main() {
 
     expect(find.text('الثلاثاء ١٣ رجب ١٤٤٨ هـ'), findsWidgets);
     expect(find.text('الثلاثاء ٢٢ ديسمبر ٢٠٢٦'), findsWidgets);
+
+    // الشيت بيقول كمان إيه اللي جاي بعد اليوم ده.
+    expect(find.text('أقرب مناسبة بعد اليوم ده'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('nextOccasionTitle')), findsOneWidget);
+    expect(find.text('الإسراء والمعراج'), findsWidgets);
+    expect(find.textContaining('بعد ١٤ يوم'), findsOneWidget);
   });
 
   testWidgets('يوم عرفة بيظهر كمناسبة في ذي الحجة', (WidgetTester tester) async {

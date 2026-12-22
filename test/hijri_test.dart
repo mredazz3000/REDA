@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reda/features/hijri/hijri_date.dart';
+import 'package:reda/features/hijri/islamic_occasions.dart';
 import 'package:reda/features/hijri/ummalqura_table.dart';
 import 'package:reda/main.dart' show hijriToArabic;
 
@@ -128,6 +129,13 @@ void main() {
       expect(egyptWeekdayIndex(DateTime(2026, 12, 25)), 6);
       expect(kEgyptWeekdayShort.length, 7);
       expect(kEgyptWeekdayFull[3], 'الثلاثاء');
+      // الاختصارات تلات حروف ومختلفة عن بعض، عشان تبان في رأس التقويم.
+      expect(kEgyptWeekdayShort.toSet().length, 7);
+      for (final String short in kEgyptWeekdayShort) {
+        expect(short.length, 3);
+      }
+      expect(kEgyptWeekdayShort.first, 'سبت');
+      expect(kEgyptWeekdayShort.last, 'جمع');
     });
 
     test('اسم اليوم مع التاريخ الهجري', () {
@@ -136,6 +144,50 @@ void main() {
         formatHijriWithWeekday(hijriFromDate(date)!, date),
         'الثلاثاء ١٣ رجب ١٤٤٨ هـ',
       );
+    });
+  });
+
+  group('أقرب مناسبة بعد يوم', () {
+    test('من ١٣ رجب ١٤٤٨، الجاي هو الإسراء والمعراج بعد ١٤ يوم', () {
+      final NextOccasion? next =
+          nextOccasionAfter(const HijriDate(year: 1448, month: 7, day: 13));
+      expect(next, isNotNull);
+      expect(next!.occasion.title, 'الإسراء والمعراج');
+      expect(next.daysAway, 14);
+      expect(next.date, DateTime(2027, 1, 5));
+      expect(next.hijri, const HijriDate(year: 1448, month: 7, day: 27));
+    });
+
+    test('اليوم اللي فيه مناسبة بيدوّر على اللي بعده، مش عليه', () {
+      // ٢٧ رجب نفسه: الجاي هو أول رمضان.
+      final NextOccasion? next =
+          nextOccasionAfter(const HijriDate(year: 1448, month: 7, day: 27));
+      expect(next!.occasion.title, 'أول رمضان');
+      expect(next.hijri, const HijriDate(year: 1448, month: 9, day: 1));
+      expect(next.date, DateTime(2027, 2, 8));
+    });
+
+    test('بيعدّي السنة الهجرية صح', () {
+      // من ١ ذو الحجة ١٤٤٨ (آخر الشهر التاسع) الجاي هو يوم عرفة.
+      final NextOccasion? next =
+          nextOccasionAfter(const HijriDate(year: 1448, month: 12, day: 1));
+      expect(next!.occasion.title, 'عشر ذي الحجة');
+      expect(next.daysAway, 1);
+    });
+
+    test('لو مفيش مناسبة أو التاريخ برّه المدى، بيرجّع null', () {
+      expect(nextOccasionAfter(const HijriDate(year: 1300, month: 1, day: 1)), isNull);
+      expect(
+        nextOccasionAfter(const HijriDate(year: 1500, month: 12, day: 29), maxDays: 1),
+        isNull,
+      );
+    });
+
+    test('نص عدد الأيام', () {
+      expect(daysAwayText(1), 'بعد يوم واحد');
+      expect(daysAwayText(2), 'بعد يومين');
+      expect(daysAwayText(5), 'بعد ٥ أيام');
+      expect(daysAwayText(14), 'بعد ١٤ يوم');
     });
   });
 }
