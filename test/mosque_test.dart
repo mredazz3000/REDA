@@ -62,7 +62,7 @@ class FakeLocationPlatform implements QiblaPlatform {
   Future<bool> hasCompass() async => false;
 
   @override
-  Stream<CompassReading> compassReadings() => const Stream<CompassReading>.empty();
+  Stream<CompassReading> compassReadings() => Stream<CompassReading>.empty();
 
   @override
   Future<void> openAppSettings() async => appSettingsCalls++;

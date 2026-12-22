@@ -45,17 +45,16 @@ class _WallpaperScreenState extends State<WallpaperScreen> {
   @override
   void initState() {
     super.initState();
+    final Map<int, WallpaperText>? provided = widget.texts;
+    if (provided != null) {
+      _texts = provided;
+      _loading = false;
+      return;
+    }
     _load();
   }
 
   Future<void> _load() async {
-    if (widget.texts != null) {
-      setState(() {
-        _texts = widget.texts!;
-        _loading = false;
-      });
-      return;
-    }
     try {
       final Map<int, WallpaperText> texts = await WallpaperText.loadAll(kWallpaperSurahs);
       if (!mounted) return;

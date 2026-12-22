@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show PathOperation;
 
 import 'package:material_ui/material_ui.dart';
 

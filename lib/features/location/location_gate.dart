@@ -145,11 +145,11 @@ class LocationGate {
 
   /// مفيش إحداثيات جديدة: نستخدم آخر موقع محفوظ لو موجود، وإلا نوضّح السبب.
   Future<LocationResult> _savedOr(LocationOutcome outcome, String reason) async {
-    final LocationFix? saved = await saved();
-    if (saved != null) {
+    final LocationFix? stored = await saved();
+    if (stored != null) {
       return LocationResult(
         outcome: outcome,
-        fix: saved,
+        fix: stored,
         usingSaved: true,
         message: reason,
       );
