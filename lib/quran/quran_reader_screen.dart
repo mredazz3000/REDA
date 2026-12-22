@@ -314,46 +314,14 @@ class _AyahTile extends StatelessWidget {
   /// تشغيل السورة من الآية دي.
   final VoidCallback? onTapPlay;
 
-  /// لون التظليل: خلفية ذهبية خفيفة على الآية أو الكلمة اللي بتتسمع.
-  static final Color _highlightColor = kQuranGold.withValues(alpha: 0.22);
-
-  /// يبني نص الآية، ولو فيه كلمات مظللة بيقسمها كلمة كلمة.
-  List<InlineSpan> _spans() {
-    final TextStyle base = TextStyle(color: kQuranInk, fontSize: fontSize, height: 2.1);
-    if (wordRanges.isEmpty) {
-      return <InlineSpan>[
-        TextSpan(
-          text: '${ayah.text} ',
-          style: isReciting ? base.copyWith(backgroundColor: _highlightColor) : base,
-        ),
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: AyahNumberBadge(label: arabicNumber(ayah.number)),
-        ),
-      ];
-    }
-
-    final List<String> words = ayah.text.split(' ');
-    final Set<int> highlighted = <int>{};
-    for (final ({int start, int endExclusive}) range in wordRanges) {
-      for (int i = range.start; i < range.endExclusive; i++) {
-        highlighted.add(i);
-      }
-    }
-    final TextStyle lit = base.copyWith(
-      backgroundColor: _highlightColor,
-      fontWeight: FontWeight.w600,
-    );
-
-    return <InlineSpan>[
-      for (int i = 0; i < words.length; i++)
-        TextSpan(text: '${words[i]} ', style: highlighted.contains(i) ? lit : base),
-      WidgetSpan(
-        alignment: PlaceholderAlignment.middle,
-        child: AyahNumberBadge(label: arabicNumber(ayah.number)),
-      ),
-    ];
-  }
+  /// يبني نص الآية بخط المصحف، ولو فيه كلمات مظللة بيقسمها كلمة كلمة.
+  List<InlineSpan> _spans() => quranAyahSpans(
+        text: ayah.text,
+        ayahNumber: ayah.number,
+        fontSize: fontSize,
+        isReciting: isReciting,
+        wordRanges: wordRanges,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -372,7 +340,7 @@ class _AyahTile extends StatelessWidget {
             TextSpan(children: _spans()),
             textDirection: TextDirection.rtl,
             textAlign: TextAlign.start,
-            style: TextStyle(color: kQuranInk, fontSize: fontSize, height: 2.1),
+            style: quranTextStyle(fontSize: fontSize),
           ),
           Row(
             children: <Widget>[

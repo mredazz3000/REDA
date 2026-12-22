@@ -38,8 +38,13 @@ flutter:
     - assets/quran/quran-uthmani.txt
     - assets/quran/quran-meta.json
     - assets/fonts/OFL.txt
+    - assets/fonts/OFL-AmiriQuran.txt
 
   fonts:
+    # خط المصحف: Amiri Quran، لنص القرآن فقط (مش للواجهة).
+    - family: AmiriQuran
+      fonts:
+        - asset: assets/fonts/AmiriQuran.ttf
     - family: Tajawal
       fonts:
         - asset: assets/fonts/Tajawal-Regular.ttf
