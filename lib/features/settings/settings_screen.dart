@@ -6,6 +6,7 @@ import '../../app/widgets/reda_card.dart';
 import '../../app/widgets/reda_page.dart';
 import '../../quran/quran_store.dart';
 import '../../quran/quran_theme.dart' show showFontSizeSheet;
+import 'account_section.dart';
 import 'settings_store.dart';
 
 /// إعدادات التطبيق: كل اللي هنا بيشتغل فعلاً وبيتحفظ على الجهاز.
@@ -126,6 +127,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             children: <Widget>[
+              const AccountSection(),
+              const SizedBox(height: 14),
               _SwitchRow(
                 icon: Icons.view_in_ar_rounded,
                 title: 'إظهار مرشدك رضا',

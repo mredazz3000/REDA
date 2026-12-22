@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'account/account_runtime.dart';
+import 'account/firebase_account_service.dart';
 import 'app/theme/reda_theme.dart';
 import 'features/prayer/prayer_controller.dart';
 import 'features/prayer/prayer_service.dart';
@@ -8,6 +13,9 @@ import 'features/settings/settings_store.dart';
 import 'features/shell/root_shell.dart';
 import 'firebase_options.dart';
 import 'quran/quran_audio_service.dart';
+import 'sync/firestore_sync_repository.dart';
+import 'sync/local_sync_store.dart';
+import 'sync/sync_service.dart';
 
 // التطبيق بيستخدم أدوات المواقيت والتواريخ من مكان واحد، والاختبارات بتستوردها من هنا.
 export 'features/prayer/prayer_models.dart';
@@ -27,6 +35,29 @@ Future<void> main() async {
   await setupFirebase();
   final SettingsStore settings = await SettingsStore.instance();
   runApp(RedaApp(settings: settings));
+  // الحساب والمزامنة بعد أول إطار، ومش بيتستنوا: التطبيق بيفتح ويقرا
+  // عادي حتى لو Firebase أو النت مش موجودين.
+  unawaited(_startAccountAndSync());
+}
+
+/// بيجهّز الحساب والمزامنة في الخلفية. أي فشل هنا بيتسجل وخلاص.
+Future<void> _startAccountAndSync() async {
+  if (!firebaseReady) return;
+  try {
+    final FirebaseAccountService account = FirebaseAccountService();
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final SyncService sync = SyncService(
+      repository: FirestoreSyncRepository(),
+      account: account,
+      local: LocalSyncStore(prefs),
+    );
+    AccountRuntime.install(AccountRuntime(account: account, sync: sync));
+    if (account.current != null) {
+      await sync.syncNow();
+    }
+  } catch (_) {
+    // المزامنة إضافة: فشلها مش بيأثر على التطبيق.
+  }
 }
 
 /// بيهيّئ Firebase مرة واحدة، وبيرجع نجح ولا لأ من غير ما يوقف التطبيق.
