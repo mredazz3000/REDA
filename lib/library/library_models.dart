@@ -6,6 +6,8 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../quran/quran_models.dart' show arabicNumber;
+
 /// ملف جزء واحد كما هو موصوف في الmanifest.
 @immutable
 class LibraryVolumeFile {
@@ -414,10 +416,10 @@ class ReadingPosition {
 
 /// حجم بالبايت بصيغة مقروءة، بأرقام عربية زي باقي التطبيق.
 String formatBytes(int bytes) {
-  if (bytes < 1024) return '$bytes بايت';
+  if (bytes < 1024) return '${arabicNumber(bytes)} بايت';
   final double kb = bytes / 1024;
-  if (kb < 1024) return '${kb.round()} ك.ب';
+  if (kb < 1024) return '${arabicNumber(kb.round())} ك.ب';
   final double mb = kb / 1024;
-  if (mb < 10) return '${mb.toStringAsFixed(1)} م.ب';
-  return '${mb.round()} م.ب';
+  if (mb < 10) return '${arabicNumber(mb.toStringAsFixed(1))} م.ب';
+  return '${arabicNumber(mb.round())} م.ب';
 }

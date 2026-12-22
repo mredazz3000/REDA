@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:reda/library/book_reader_screen.dart';
 import 'package:reda/library/library_catalogue.dart';
+import 'package:reda/library/library_connection.dart';
 import 'package:reda/library/library_models.dart';
 import 'package:reda/library/library_repository.dart';
 import 'package:reda/library/library_search.dart';
@@ -220,7 +222,11 @@ void main() {
         manifest: manifest,
         volumes: fakeVolumes(book.id),
       );
-      store = LibraryStore(repository: repository, prefs: prefs);
+      store = LibraryStore(
+        repository: repository,
+        prefs: prefs,
+        connection: FakeConnectionProbe(LibraryConnection.wifi),
+      );
     });
 
     test('الكتاب مش منزّل في الأول والحجم معروف', () async {
@@ -248,6 +254,7 @@ void main() {
           failWith: 'مفيش اتصال بالإنترنت.',
         ),
         prefs: await SharedPreferences.getInstance(),
+        connection: FakeConnectionProbe(LibraryConnection.wifi),
       );
       await failing.load();
       await failing.downloadBook(book);
@@ -359,11 +366,172 @@ void main() {
   });
 
   group('تنسيق الحجم', () {
-    test('بايت وكيلوبايت وميجابايت', () {
-      expect(formatBytes(512), '512 بايت');
-      expect(formatBytes(2048), '2 ك.ب');
-      expect(formatBytes(5 * 1024 * 1024), '5.0 م.ب');
-      expect(formatBytes(21 * 1024 * 1024), '21 م.ب');
+    test('بايت وكيلوبايت وميجابايت، بأرقام عربية', () {
+      expect(formatBytes(512), '٥١٢ بايت');
+      expect(formatBytes(2048), '٢ ك.ب');
+      expect(formatBytes(5 * 1024 * 1024), '٥.٠ م.ب');
+      expect(formatBytes(21 * 1024 * 1024), '٢١ م.ب');
+    });
+  });
+
+  group('تنزيل الكتب على الواي فاي بس', () {
+    late LibraryManifest manifest;
+    late LibraryBook book;
+    late FakeLibraryRepository repository;
+    late SharedPreferences prefs;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      prefs = await SharedPreferences.getInstance();
+      manifest = testManifest();
+      book = manifest.books.first;
+      repository = FakeLibraryRepository(
+        manifest: manifest,
+        volumes: fakeVolumes(book.id),
+      );
+    });
+
+    LibraryStore storeWith(LibraryConnection kind) {
+      return LibraryStore(
+        repository: repository,
+        prefs: prefs,
+        connection: FakeConnectionProbe(kind),
+      );
+    }
+
+    /// بيستنى التنزيل اللي بدأ في الخلفية لحد ما الكتاب يبقى جاهز.
+    Future<void> waitForReady(LibraryStore store) async {
+      for (int i = 0; i < 50; i++) {
+        if (store.availabilityOf(book.id) == BookAvailability.ready) return;
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
+    }
+
+    test('على الواي فاي التنزيل بيمشي عادي', () async {
+      final LibraryStore store = storeWith(LibraryConnection.wifi);
+      await store.load();
+
+      expect(await store.requestDownload(book), DownloadStart.started);
+      await waitForReady(store);
+
+      expect(store.availabilityOf(book.id), BookAvailability.ready);
+      expect(repository.downloaded, contains(book.id));
+    });
+
+    test('على بيانات الموبايل مفيش تنزيل من غير سؤال', () async {
+      final FakeConnectionProbe probe = FakeConnectionProbe(LibraryConnection.mobile);
+      final LibraryStore store = LibraryStore(
+        repository: repository,
+        prefs: prefs,
+        connection: probe,
+      );
+      await store.load();
+
+      expect(await store.requestDownload(book), DownloadStart.needsWifi);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(probe.checks, 1);
+      expect(repository.downloaded, isEmpty);
+      expect(store.availabilityOf(book.id), BookAvailability.notDownloaded);
+      expect(store.isDownloading(book.id), isFalse);
+    });
+
+    test('لو نوع الاتصال مش معروف، الأمان هو الافتراضي: مفيش تنزيل', () async {
+      for (final LibraryConnection kind in <LibraryConnection>[
+        LibraryConnection.unknown,
+        LibraryConnection.none,
+      ]) {
+        final FakeLibraryRepository fresh = FakeLibraryRepository(
+          manifest: manifest,
+          volumes: fakeVolumes(book.id),
+        );
+        final LibraryStore store = LibraryStore(
+          repository: fresh,
+          prefs: prefs,
+          connection: FakeConnectionProbe(kind),
+        );
+        await store.load();
+
+        expect(await store.requestDownload(book), DownloadStart.needsWifi);
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        expect(fresh.downloaded, isEmpty, reason: 'الحالة $kind ماينفعش تنزّل');
+        expect(store.availabilityOf(book.id), BookAvailability.notDownloaded);
+      }
+    });
+
+    test('التنزيل المباشر من غير موافقة بيتوقف على البيانات', () async {
+      final LibraryStore store = storeWith(LibraryConnection.mobile);
+      await store.load();
+
+      await store.downloadBook(book);
+
+      expect(repository.downloaded, isEmpty);
+      expect(store.availabilityOf(book.id), BookAvailability.notDownloaded);
+      expect(store.noticeOf(book.id), contains('بيانات الموبايل'));
+    });
+
+    test('الموافقة الصريحة بتنزّل على البيانات', () async {
+      final LibraryStore store = storeWith(LibraryConnection.mobile);
+      await store.load();
+
+      await store.downloadOnMobileData(book);
+
+      expect(store.availabilityOf(book.id), BookAvailability.ready);
+      expect(repository.downloaded, contains(book.id));
+      expect(store.noticeOf(book.id), isNull);
+    });
+
+    test('رفض التنزيل على البيانات بيسيب الكتاب مش منزّل ويقول السبب', () async {
+      final LibraryStore store = storeWith(LibraryConnection.mobile);
+      await store.load();
+
+      store.declineDownload(book);
+
+      expect(store.availabilityOf(book.id), BookAvailability.notDownloaded);
+      expect(store.noticeOf(book.id), contains('محتاج واي فاي'));
+      expect(repository.downloaded, isEmpty);
+    });
+
+    test('تنزيل وقف في النص مايتسابش كإنه جاهز', () async {
+      final LibraryStore store = LibraryStore(
+        repository: FakeLibraryRepository(
+          manifest: manifest,
+          volumes: fakeVolumes(book.id),
+          failWith: 'التنزيل وقف في النص.',
+        ),
+        prefs: prefs,
+        connection: FakeConnectionProbe(LibraryConnection.wifi),
+      );
+      await store.load();
+
+      await store.downloadBook(book);
+
+      expect(store.availabilityOf(book.id), BookAvailability.failed);
+      expect(store.errorOf(book.id), 'التنزيل وقف في النص.');
+    });
+
+    test('قراءة نوع الاتصال: الواي فاي بس هو اللي بيسمح', () {
+      expect(classifyConnection(<ConnectivityResult>[ConnectivityResult.wifi]),
+          LibraryConnection.wifi);
+      expect(
+          classifyConnection(
+              <ConnectivityResult>[ConnectivityResult.wifi, ConnectivityResult.mobile]),
+          LibraryConnection.wifi);
+      expect(classifyConnection(<ConnectivityResult>[ConnectivityResult.ethernet]),
+          LibraryConnection.wifi);
+      expect(classifyConnection(<ConnectivityResult>[ConnectivityResult.mobile]),
+          LibraryConnection.mobile);
+      expect(
+          classifyConnection(
+              <ConnectivityResult>[ConnectivityResult.vpn, ConnectivityResult.mobile]),
+          LibraryConnection.mobile);
+      expect(classifyConnection(<ConnectivityResult>[ConnectivityResult.none]),
+          LibraryConnection.none);
+      expect(classifyConnection(<ConnectivityResult>[]), LibraryConnection.unknown);
+      expect(classifyConnection(<ConnectivityResult>[ConnectivityResult.vpn]),
+          LibraryConnection.unknown);
+      expect(classifyConnection(<ConnectivityResult>[ConnectivityResult.bluetooth]),
+          LibraryConnection.unknown);
     });
   });
 }
