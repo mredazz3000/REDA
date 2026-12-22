@@ -3,6 +3,24 @@
          to the debug and profile manifests, so release builds were offline. -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
+    <!-- اتجاه القبلة: الموقع بيتطلب وقت فتح الشاشة بس. البوصلة من حسّاس
+         الموبايل، فمفيش صلاحية مطلوبة ليها. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+
+    <!-- منبه الفجر: إشعارات (أندرويد ١٣+)، منبهات دقيقة (أندرويد ١٢+)،
+         وإعادة التسجيل بعد إعادة تشغيل الموبايل. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+
+    <!-- الميزتين بيشتغلوا من غيرهم: التطبيق بيفضل متاح على أي موبايل. -->
+    <uses-feature android:name="android.hardware.sensor.compass" android:required="false"/>
+    <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
+
     <application
         android:label="reda"
         android:name="${applicationName}"
@@ -34,6 +52,37 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+
+        <!-- منبه الفجر: بيتنادى من AlarmManager وقت الفجر، وبعدها بيسجّل بكرة. -->
+        <receiver
+            android:name=".fajr.FajrAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
+            </intent-filter>
+        </receiver>
+
+        <!-- إعادة تسجيل المنبه بعد إعادة التشغيل أو تغيير الوقت/المنطقة. -->
+        <receiver
+            android:name=".fajr.FajrBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+            </intent-filter>
+        </receiver>
+
+        <!-- شاشة المنبه اللي بتظهر فوق شاشة القفل. -->
+        <activity
+            android:name=".fajr.FajrAlarmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@android:style/Theme.Material.NoActionBar"/>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
