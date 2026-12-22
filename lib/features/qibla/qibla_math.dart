@@ -28,10 +28,28 @@ double normalizeDegrees(double degrees) {
 ///
 /// المعادلة هي صيغة الانحراف الابتدائي للدائرة العظمى (initial great-circle
 /// bearing) بين نقطتك والكعبة.
-double qiblaBearing({required double latitude, required double longitude}) {
-  final double phi1 = _toRadians(latitude);
-  final double phi2 = _toRadians(kKaabaLatitude);
-  final double deltaLambda = _toRadians(kKaabaLongitude - longitude);
+double qiblaBearing({required double latitude, required double longitude}) =>
+    bearingBetween(
+      fromLatitude: latitude,
+      fromLongitude: longitude,
+      toLatitude: kKaabaLatitude,
+      toLongitude: kKaabaLongitude,
+    );
+
+/// اتجاه نقطة من نقطة تانية على الأرض: الانحراف الحقيقي عن الشمال الحقيقي،
+/// بالدرجات في اتجاه عقارب الساعة (٠ = شمال، ٩٠ = شرق).
+///
+/// نفس معادلة القبلة بالظبط، بس لأي نقطتين. المساجد القريبة بتستخدمها عشان
+/// تقول اتجاه كل مسجد من مكان المستخدم.
+double bearingBetween({
+  required double fromLatitude,
+  required double fromLongitude,
+  required double toLatitude,
+  required double toLongitude,
+}) {
+  final double phi1 = _toRadians(fromLatitude);
+  final double phi2 = _toRadians(toLatitude);
+  final double deltaLambda = _toRadians(toLongitude - fromLongitude);
 
   final double y = math.sin(deltaLambda) * math.cos(phi2);
   final double x = math.cos(phi1) * math.sin(phi2) -
@@ -41,12 +59,26 @@ double qiblaBearing({required double latitude, required double longitude}) {
 }
 
 /// المسافة بالكيلومترات بين نقطتك والكعبة (صيغة هافرساين، نصف قطر أرضي ٦٣٧١ كم).
-double distanceToKaabaKm({required double latitude, required double longitude}) {
+double distanceToKaabaKm({required double latitude, required double longitude}) =>
+    distanceKmBetween(
+      fromLatitude: latitude,
+      fromLongitude: longitude,
+      toLatitude: kKaabaLatitude,
+      toLongitude: kKaabaLongitude,
+    );
+
+/// المسافة بالكيلومترات بين نقطتين على سطح الأرض (صيغة هافرساين، نصف قطر ٦٣٧١ كم).
+double distanceKmBetween({
+  required double fromLatitude,
+  required double fromLongitude,
+  required double toLatitude,
+  required double toLongitude,
+}) {
   const double earthRadiusKm = 6371.0;
-  final double phi1 = _toRadians(latitude);
-  final double phi2 = _toRadians(kKaabaLatitude);
-  final double dPhi = _toRadians(kKaabaLatitude - latitude);
-  final double dLambda = _toRadians(kKaabaLongitude - longitude);
+  final double phi1 = _toRadians(fromLatitude);
+  final double phi2 = _toRadians(toLatitude);
+  final double dPhi = _toRadians(toLatitude - fromLatitude);
+  final double dLambda = _toRadians(toLongitude - fromLongitude);
 
   final double a = math.sin(dPhi / 2) * math.sin(dPhi / 2) +
       math.cos(phi1) * math.cos(phi2) * math.sin(dLambda / 2) * math.sin(dLambda / 2);

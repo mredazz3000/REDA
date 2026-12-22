@@ -8,6 +8,11 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
 
+    <!-- الخلفيات: حفظ الصورة في صور الموبايل. أندرويد ١٠+ بيحفظ عن طريق
+         MediaStore من غير صلاحية، والصلاحية دي للإصدارات الأقدم بس. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28"/>
+
     <!-- منبه الفجر: إشعارات (أندرويد ١٣+)، منبهات دقيقة (أندرويد ١٢+)،
          وإعادة التسجيل بعد إعادة تشغيل الموبايل. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>

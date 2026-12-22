@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../location/location_gate.dart';
 import 'qibla_math.dart';
 import 'qibla_platform.dart';
 
@@ -43,27 +44,26 @@ enum QiblaNotice {
   usingSavedLocation,
 }
 
-/// عقل شاشة القبلة: بيطلب الموقع وقت فتح الشاشة بس، بيحفظ آخر إحداثيات،
-/// وبيدير قراءات البوصلة.
+/// عقل شاشة القبلة: بيطلب الموقع وقت فتح الشاشة بس (من [LocationGate]، نفس
+/// المسار اللي شاشة المساجد بتستخدمه)، بيحفظ آخر إحداثيات، وبيدير قراءات البوصلة.
 class QiblaController extends ChangeNotifier {
   QiblaController({
     QiblaPlatform? platform,
     Future<SharedPreferences> Function()? preferences,
     DateTime Function()? clock,
   })  : _platform = platform ?? MethodChannelQiblaPlatform(),
-        _preferences = preferences ?? SharedPreferences.getInstance,
-        _clock = clock ?? DateTime.now;
-
-  static const String _latKey = 'qibla.latitude';
-  static const String _lonKey = 'qibla.longitude';
-  static const String _atKey = 'qibla.savedAtMillis';
-
-  /// أقل من كده بنعتبر الموقع حديث ومش محتاجين قراءة جديدة.
-  static const Duration _freshEnough = Duration(minutes: 15);
+        _preferences = preferences,
+        _clock = clock;
 
   final QiblaPlatform _platform;
-  final Future<SharedPreferences> Function() _preferences;
-  final DateTime Function() _clock;
+  final Future<SharedPreferences> Function()? _preferences;
+  final DateTime Function()? _clock;
+
+  late final LocationGate _location = LocationGate(
+    platform: _platform,
+    preferences: _preferences,
+    clock: _clock,
+  );
 
   StreamSubscription<CompassReading>? _subscription;
   bool _disposed = false;
@@ -176,64 +176,44 @@ class QiblaController extends ChangeNotifier {
   }
 
   Future<void> _locate() async {
-    LocationPermission permission;
-    try {
-      permission = await _platform.checkLocationPermission();
-      if (permission == LocationPermission.denied) {
-        // الطلب بيحصل هنا بس، وقت فتح الشاشة، مش وقت تشغيل التطبيق.
-        permission = await _platform.requestLocationPermission();
-      }
-    } on QiblaException catch (error) {
-      permission = LocationPermission.denied;
-      _message = error.message;
-    }
+    final LocationResult result = await _location.acquire();
     if (_disposed) return;
+    _message = result.message;
 
-    switch (permission) {
-      case LocationPermission.granted:
-        await _locateFresh();
-      case LocationPermission.denied:
-        await _useSavedOr(QiblaPhase.permissionDenied, QiblaNotice.permissionDenied,
-            'صلاحية الموقع مرفوضة، فمقدرناش نحسب قبلة من مكانك.');
-      case LocationPermission.deniedForever:
-        await _useSavedOr(
-            QiblaPhase.permissionDeniedForever,
-            QiblaNotice.permissionDeniedForever,
-            'صلاحية الموقع مرفوضة نهائي. لازم تسمح بيها من إعدادات التطبيق.');
-      case LocationPermission.restricted:
-        await _useSavedOr(QiblaPhase.permissionDenied, QiblaNotice.permissionDenied,
-            'الموقع ممنوع على التطبيق ده من النظام.');
-      case LocationPermission.serviceDisabled:
-        await _useSavedOr(QiblaPhase.locationUnavailable, QiblaNotice.servicesDisabled,
-            'خدمات الموقع مقفولة من إعدادات الموبايل.');
+    switch (result.outcome) {
+      case LocationOutcome.ready:
+        await _applyFix(result.fix!, usingSaved: result.usingSaved, notice: QiblaNotice.none);
+      case LocationOutcome.permissionDenied:
+        await _applyOrExplain(result, QiblaPhase.permissionDenied, QiblaNotice.permissionDenied);
+      case LocationOutcome.permissionDeniedForever:
+        await _applyOrExplain(
+            result, QiblaPhase.permissionDeniedForever, QiblaNotice.permissionDeniedForever);
+      case LocationOutcome.restricted:
+        await _applyOrExplain(result, QiblaPhase.permissionDenied, QiblaNotice.permissionDenied);
+      case LocationOutcome.servicesDisabled:
+        await _applyOrExplain(
+            result, QiblaPhase.locationUnavailable, QiblaNotice.servicesDisabled);
+      case LocationOutcome.unavailable:
+        await _applyOrExplain(
+            result, QiblaPhase.locationUnavailable, QiblaNotice.locationUnavailable);
     }
   }
 
-  Future<void> _locateFresh() async {
-    LocationFix? fix;
-    try {
-      fix = await _platform.lastKnownLocation();
-    } on QiblaException {
-      fix = null;
-    }
-    if (_disposed) return;
-
-    final bool fresh = fix != null && _clock().difference(fix.timestamp) < _freshEnough;
-    if (!fresh) {
-      try {
-        fix = await _platform.requestLocation(timeout: const Duration(seconds: 20));
-      } on QiblaException catch (error) {
-        _message = error.message;
-      }
-    }
-    if (_disposed) return;
-
+  /// مفيش قراءة جديدة: نستخدم الموقع المحفوظ لو موجود، وإلا نوضّح السبب.
+  Future<void> _applyOrExplain(
+    LocationResult result,
+    QiblaPhase phase,
+    QiblaNotice notice,
+  ) async {
+    final LocationFix? fix = result.fix;
     if (fix != null) {
-      await _applyFix(fix, usingSaved: false, notice: QiblaNotice.none);
+      await _applyFix(fix, usingSaved: true, notice: notice);
       return;
     }
-    await _useSavedOr(QiblaPhase.locationUnavailable, QiblaNotice.locationUnavailable,
-        'مقدرناش نحدد موقعك دلوقتي.');
+    _phase = phase;
+    _notice = notice;
+    _message = result.message;
+    _notify();
   }
 
   Future<void> _applyFix(
@@ -249,7 +229,6 @@ class QiblaController extends ChangeNotifier {
     _distanceKm = distanceToKaabaKm(latitude: fix.latitude, longitude: fix.longitude);
     _phase = QiblaPhase.ready;
     _notice = usingSaved ? _savedNotice(notice) : notice;
-    if (!usingSaved) await _save(fix);
     _notify();
   }
 
@@ -258,52 +237,9 @@ class QiblaController extends ChangeNotifier {
     return notice;
   }
 
-  /// مفيش إحداثيات جديدة: نستخدم آخر موقع محفوظ لو موجود، وإلا نوضّح السبب.
-  Future<void> _useSavedOr(QiblaPhase fallback, QiblaNotice notice, String reason) async {
-    final LocationFix? saved = await _savedFix();
-    if (_disposed) return;
-    if (saved != null) {
-      await _applyFix(saved, usingSaved: true, notice: notice);
-      return;
-    }
-    _phase = fallback;
-    _notice = notice;
-    _message = reason;
-    _notify();
-  }
+  Future<void> openAppSettings() => _location.openAppSettings();
 
-  Future<LocationFix?> _savedFix() async {
-    try {
-      final SharedPreferences prefs = await _preferences();
-      final double? lat = prefs.getDouble(_latKey);
-      final double? lon = prefs.getDouble(_lonKey);
-      if (lat == null || lon == null) return null;
-      final int? at = prefs.getInt(_atKey);
-      return LocationFix(
-        latitude: lat,
-        longitude: lon,
-        accuracyMeters: 0,
-        timestamp: at == null ? DateTime.fromMillisecondsSinceEpoch(0) : DateTime.fromMillisecondsSinceEpoch(at),
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> _save(LocationFix fix) async {
-    try {
-      final SharedPreferences prefs = await _preferences();
-      await prefs.setDouble(_latKey, fix.latitude);
-      await prefs.setDouble(_lonKey, fix.longitude);
-      await prefs.setInt(_atKey, _clock().millisecondsSinceEpoch);
-    } catch (_) {
-      // الحفظ للراحة بس: لو فشل، الشاشة بتفضل شغالة بالقراءة الحالية.
-    }
-  }
-
-  Future<void> openAppSettings() => _platform.openAppSettings();
-
-  Future<void> openLocationSettings() => _platform.openLocationSettings();
+  Future<void> openLocationSettings() => _location.openLocationSettings();
 
   void _notify() {
     if (!_disposed) notifyListeners();

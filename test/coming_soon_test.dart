@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reda/features/circles/circles_screen.dart';
 import 'package:reda/features/fajr/fajr_screen.dart';
 import 'package:reda/features/guide/guide_screen.dart';
+import 'package:reda/features/mosques/mosque_screen.dart';
+import 'package:reda/features/wallpapers/wallpaper_screen.dart';
 import 'package:reda/features/qibla/qibla_screen.dart';
 
 import 'test_helpers.dart';
@@ -22,14 +24,47 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpReda(tester);
-    await openTool(tester, 'الخلفيات الإسلامية');
+    await openTool(tester, 'كروت التهنئة');
 
     expect(find.text('قريبًا'), findsWidgets);
-    expect(find.textContaining('خلفيات أنيقة'), findsOneWidget);
+    expect(find.textContaining('كروت جاهزة للمناسبات'), findsOneWidget);
 
     // مفيش أي زر بيدّعي إنه بينفّذ حاجة.
     expect(find.byType(ElevatedButton), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
+
+    await disposeReda(tester);
+  });
+
+  testWidgets('المساجد القريبة بقت شاشة حقيقية، مش شاشة «يحتاج صلاحية»', (
+    WidgetTester tester,
+  ) async {
+    await pumpReda(tester);
+
+    // مفيش أي طلب صلاحية وقت تشغيل التطبيق نفسه.
+    expect(find.textContaining('صلاحية الموقع'), findsNothing);
+
+    await openTool(tester, 'المساجد القريبة');
+
+    expect(find.byType(MosqueScreen), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(MosqueScreen), matching: find.text('يحتاج صلاحية')),
+      findsNothing,
+    );
+
+    await disposeReda(tester);
+  });
+
+  testWidgets('الخلفيات الإسلامية بقت شاشة حقيقية بمعاينة', (WidgetTester tester) async {
+    await pumpReda(tester);
+    await openTool(tester, 'الخلفيات الإسلامية');
+
+    expect(find.byType(WallpaperScreen), findsOneWidget);
+    expect(find.textContaining('مرسومة بالكود'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(WallpaperScreen), matching: find.text('قريبًا')),
+      findsNothing,
+    );
 
     await disposeReda(tester);
   });

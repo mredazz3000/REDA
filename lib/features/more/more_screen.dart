@@ -13,6 +13,7 @@ import '../fajr/fajr_screen.dart';
 import '../guide/guide_screen.dart';
 import '../../library/library_home_screen.dart';
 import '../hijri/hijri_calendar_screen.dart';
+import '../mosques/mosque_screen.dart';
 import '../prayer/prayer_controller.dart';
 import '../prayer/prayer_times_screen.dart';
 import '../qibla/qibla_screen.dart';
@@ -20,6 +21,7 @@ import '../ramadan/ramadan_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/settings_store.dart';
 import '../tasbih/tasbih_screen.dart';
+import '../wallpapers/wallpaper_screen.dart';
 
 /// «المزيد»: كل الأدوات الإسلامية والإعدادات في مكان واحد.
 class MoreScreen extends StatelessWidget {
@@ -58,21 +60,8 @@ class MoreScreen extends StatelessWidget {
       _ToolSpec(
         icon: Icons.location_on_rounded,
         label: 'المساجد القريبة',
-        state: FeatureState.needsPermission,
-        open: () => const FeatureInfoScreen(
-          title: 'المساجد القريبة',
-          icon: Icons.location_on_rounded,
-          state: FeatureState.needsPermission,
-          summary: 'المساجد القريبة محتاجة الموقع والإنترنت عشان تدوّر على مساجد حقيقية '
-              'حواليك. من غيرهم مفيش نتايج، ومش هنعرض مساجد من عندنا.',
-          pointsTitle: 'إيه اللي هيتطلب',
-          points: <String>[
-            'صلاحية الموقع، وتتطلب وقت فتح الميزة.',
-            'اتصال بالإنترنت، ورسالة واضحة لو مفيش نت.',
-            'مسافات واتجاهات لمساجد موجودة فعلاً.',
-          ],
-          footnote: 'مفيش نتايج مساجد على الشاشة دي، عشان مفيش بيانات حقيقية لسه.',
-        ),
+        state: FeatureState.ready,
+        open: () => const MosqueScreen(),
       ),
       _ToolSpec(
         icon: Icons.fingerprint_rounded,
@@ -83,18 +72,8 @@ class MoreScreen extends StatelessWidget {
       _ToolSpec(
         icon: Icons.image_rounded,
         label: 'الخلفيات الإسلامية',
-        state: FeatureState.comingSoon,
-        open: () => const FeatureInfoScreen(
-          title: 'الخلفيات الإسلامية',
-          icon: Icons.image_rounded,
-          state: FeatureState.comingSoon,
-          summary: 'خلفيات أنيقة بهوية REDA، تختار منها وتحطها على الرئيسية.',
-          points: <String>[
-            'مجموعة خلفيات مرسومة بهوية التطبيق.',
-            'معاينة قبل الحفظ.',
-            'حجم صغير عشان التطبيق يفضل خفيف.',
-          ],
-        ),
+        state: FeatureState.ready,
+        open: () => const WallpaperScreen(),
       ),
       _ToolSpec(
         icon: Icons.card_giftcard_rounded,
