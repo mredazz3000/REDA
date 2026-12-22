@@ -44,6 +44,7 @@ flutter:
     - assets/quran/quran-meta.json
     - assets/fonts/OFL.txt
     - assets/fonts/OFL-AmiriQuran.txt
+    - assets/cities/
 
   fonts:
     # خط المصحف: Amiri Quran، لنص القرآن فقط (مش للواجهة).
