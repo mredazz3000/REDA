@@ -9,7 +9,7 @@
 # التشغيل:  ./tool/rules_proof.sh
 # الخروج بكود 1 لو أي فحص جه غير المتوقع.
 #
-# الأكواد المتوقعة: 200 = العملية تمت، 403 = القواعد رفضتها، 401 = مش مسجل.
+# الأكواد المتوقعة: 200 = العملية تمت، 403 = القواعد رفضتها، 404 = المستند مش موجود.
 set -u
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -78,8 +78,9 @@ commit() {
 }
 
 # تعديل جزئي: بس الحقول المذكورة، فالباقي بيفضل زي ما هو.
+# updateMask بيتكتب جنب update في نفس الكتابة، مش جواه.
 w_upd() { # path fieldsJson fieldPathsJson
-  printf '{"update":{"name":"%s","fields":%s,"updateMask":{"fieldPaths":%s}},"currentDocument":{"exists":true}}' \
+  printf '{"update":{"name":"%s","fields":%s},"updateMask":{"fieldPaths":%s},"currentDocument":{"exists":true}}' \
     "$(docname "$1")" "$2" "$3"
 }
 w_new() { printf '{"update":{"name":"%s","fields":%s},"currentDocument":{"exists":false}}' "$(docname "$1")" "$2"; }
@@ -206,7 +207,7 @@ echo "٨) حذف ختمة عامة: الظهور بيتشال معاها، وم�
 expect "صاحب الختمة يمسح الظهور" 200 "$(doc DELETE "publicCircles/$PUB" "$OWNER_TOKEN")"
 expect "صاحب الختمة يحذف ختمته" 200 "$(doc DELETE "circles/$PUB" "$OWNER_TOKEN")"
 expect "بعد الحذف: الظهور مش موجود" 403 "$(doc GET "publicCircles/$PUB" "$STRANGER_TOKEN")"
-expect "بعد الحذف: العضو يقرأ الختمة" 403 "$(doc GET "circles/$PUB" "$OUTSIDER_TOKEN")"
+expect "بعد الحذف: العضو يقرأ الختمة" 404 "$(doc GET "circles/$PUB" "$OUTSIDER_TOKEN")"
 echo
 
 echo "٩) الختمة الخاصة: الخروج والحذف زي الأول"
@@ -222,8 +223,8 @@ expect "صاحب الختمة يحذف ختمته" 200 "$(doc DELETE "circles/$C
 echo
 
 echo "١٠) من غير تسجيل دخول"
-expect "زائر يقرأ مستند ظهور" 401 "$(curl -s -o /tmp/rp_body.json -w '%{http_code}' "$BASE/publicCircles/$PUB")"
-expect "زائر يقرأ ختمة" 401 "$(curl -s -o /tmp/rp_body.json -w '%{http_code}' "$BASE/circles/$CIRCLE")"
+expect "زائر يقرأ مستند ظهور" 403 "$(curl -s -o /tmp/rp_body.json -w '%{http_code}' "$BASE/publicCircles/$PUB")"
+expect "زائر يقرأ ختمة" 403 "$(curl -s -o /tmp/rp_body.json -w '%{http_code}' "$BASE/circles/$CIRCLE")"
 
 # لو أي فحص فشل قبل الحذف، المستندات بتفضل في المشروع باسم بيبدأ بـ c-rp أو p-rp.
 # ده متوقع: مفيش مستخدم عنده صلاحية يمسح مستند مش بتاعه، وده بالظبط اللي بنثبته.

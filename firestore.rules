@@ -59,6 +59,13 @@ service cloud.firestore {
       return circleExists(circleId) && circleDoc(circleId).get('visibility', 'private') == 'public';
     }
 
+    // نفس السؤال، بس على الحالة بعد الكتابة. لازم كده عشان صاحب الختمة
+    // بيفتحها وينشر مستند الظهور في نفس العملية، فالحالة اللي قبلها لسه خاصة.
+    function isPublicAfter(circleId) {
+      return existsAfter(circlePath(circleId))
+        && getAfter(circlePath(circleId)).data.get('visibility', 'private') == 'public';
+    }
+
     // هل اللي بيكتب عضو في الختمة دي؟
     function isMember(circleId) {
       return signedIn()
@@ -287,7 +294,7 @@ service cloud.firestore {
       // الإنشاء: صاحب الختمة بس، والختمة نفسها لازم تكون عامة.
       allow create: if signedIn()
         && isCircleOwner(circleId)
-        && isPublicCircle(circleId)
+        && isPublicAfter(circleId)
         && request.resource.data.circleId == circleId
         && request.resource.data.visibility == 'public'
         && request.resource.data.name == circleDoc(circleId).name
