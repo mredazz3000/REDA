@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,6 +19,10 @@ class _TasbihScreenState extends State<TasbihScreen> {
   static const String _countKey = 'tasbih.count';
   static const String _targetKey = 'tasbih.target';
 
+  /// عدّاد كل يوم على حدة: «سنة-شهر-يوم» → أعلى رقم وصل له اليوم.
+  /// عشان المزامنة متضيّعش يوم، والشاشة ترجع من الأول مع يوم جديد.
+  static const String _daysKey = 'tasbih.days';
+
   static const List<int> _targets = <int>[33, 99, 100, 0];
 
   SharedPreferences? _prefs;
@@ -35,7 +41,8 @@ class _TasbihScreenState extends State<TasbihScreen> {
     if (!mounted) return;
     setState(() {
       _prefs = prefs;
-      _count = prefs.getInt(_countKey) ?? 0;
+      final String day = _todayKey();
+      _count = _daysOf(prefs)[day] ?? 0;
       final int? savedTarget = prefs.getInt(_targetKey);
       _target = savedTarget ?? 33;
       if (_target != 0 && !_targets.contains(_target)) _target = 33;
@@ -43,9 +50,35 @@ class _TasbihScreenState extends State<TasbihScreen> {
     });
   }
 
+  static String _todayKey() {
+    final DateTime now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  }
+
+  static Map<String, int> _daysOf(SharedPreferences prefs) {
+    final String? raw = prefs.getString(_daysKey);
+    if (raw == null || raw.isEmpty) return <String, int>{};
+    try {
+      final Object? decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        return <String, int>{
+          for (final MapEntry<Object?, Object?> entry in decoded.entries)
+            if (entry.value is num) entry.key.toString(): (entry.value! as num).toInt(),
+        };
+      }
+    } catch (_) {
+      // عدّاد قديم أو تالف: بنبدأ من الصفر لليوم ده.
+    }
+    return <String, int>{};
+  }
+
   Future<void> _save() async {
     final SharedPreferences? prefs = _prefs;
     if (prefs == null) return;
+    final Map<String, int> days = _daysOf(prefs);
+    final String day = _todayKey();
+    if (_count > (days[day] ?? 0)) days[day] = _count;
+    await prefs.setString(_daysKey, jsonEncode(days));
     await prefs.setInt(_countKey, _count);
     await prefs.setInt(_targetKey, _target);
   }

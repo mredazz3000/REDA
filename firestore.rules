@@ -166,6 +166,37 @@ service cloud.firestore {
         && circleDoc(resource.data.circleId).createdBy == request.auth.uid;
     }
 
+
+    // ---------- بيانات المستخدم اللي بتتزامن ----------
+    //
+    // كل مستخدم بيقرا ويكتب مستنده هو بس: uid == request.auth.uid.
+    // مستندات المزامنة أربعة أنواع معروفة، وأي اسم تاني مرفوض، فالبيانات
+    // اللي بتتزامن محدودة باللي التطبيق فعلاً بيزامنه.
+    function ownSyncDoc(docId) {
+      return signedIn()
+        && docId in ['quran', 'tasbih', 'fasting', 'adhkar'];
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && uid == request.auth.uid;
+      allow create: if signedIn()
+        && uid == request.auth.uid
+        && request.resource.data.uid == uid;
+      allow update: if signedIn()
+        && uid == request.auth.uid
+        && request.resource.data.uid == uid;
+      allow delete: if signedIn() && uid == request.auth.uid;
+
+      match /sync/{docId} {
+        allow read: if signedIn() && uid == request.auth.uid && ownSyncDoc(docId);
+        allow create, update: if signedIn()
+          && uid == request.auth.uid
+          && ownSyncDoc(docId)
+          && request.resource.data.uid == uid;
+        allow delete: if signedIn() && uid == request.auth.uid && ownSyncDoc(docId);
+      }
+    }
+
     // ---------- سجل الحلقات بتاع كل مستخدم ----------
     match /users/{uid}/circles/{circleId} {
       allow read: if signedIn() && uid == request.auth.uid;

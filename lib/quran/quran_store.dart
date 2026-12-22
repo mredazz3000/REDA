@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -45,6 +47,13 @@ class QuranStore extends ChangeNotifier {
   static const String _fontSizeKey = 'quran.fontSize';
   static const String _reciterKey = 'quran.reciter';
 
+  /// بصمات العلامات: وقت آخر تغيير على كل علامة، عشان المزامنة تعرف
+  /// الأحدث. مفاتيحها زي مفاتيح العلامات «سورة:آية».
+  static const String _stampsKey = 'sync.quran.stamps';
+
+  /// وقت آخر قراءة، عشان المزامنة تاخد الأحدث.
+  static const String _lastReadAtKey = 'sync.quran.lastReadAt';
+
   static const double minFontSize = 18;
   static const double maxFontSize = 44;
   static const double defaultFontSize = 26;
@@ -67,6 +76,7 @@ class QuranStore extends ChangeNotifier {
   final SharedPreferences _prefs;
 
   final List<QuranPosition> _bookmarks = <QuranPosition>[];
+  final Map<String, int> _bookmarkStamps = <String, int>{};
   QuranPosition? _lastRead;
   double _fontSize = defaultFontSize;
   String? _reciterCode;
@@ -87,6 +97,20 @@ class QuranStore extends ChangeNotifier {
       ..clear()
       ..addAll(raw.map(QuranPosition.parse).whereType<QuranPosition>());
     _lastRead = QuranPosition.parse(_prefs.getString(_lastReadKey));
+    _bookmarkStamps.clear();
+    final String? rawStamps = _prefs.getString(_stampsKey);
+    if (rawStamps != null && rawStamps.isNotEmpty) {
+      try {
+        final Object? decoded = jsonDecode(rawStamps);
+        if (decoded is Map) {
+          decoded.forEach((Object? key, Object? value) {
+            if (value is num) _bookmarkStamps[key.toString()] = value.toInt();
+          });
+        }
+      } catch (_) {
+        // بصمات تالفة: بنتجاهلها، والمزامنة بتتعامل مع الغياب كـ«أقدم».
+      }
+    }
     final double? size = _prefs.getDouble(_fontSizeKey);
     if (size != null) _fontSize = size.clamp(minFontSize, maxFontSize);
     _reciterCode = _prefs.getString(_reciterKey);
@@ -118,6 +142,7 @@ class QuranStore extends ChangeNotifier {
     _lastRead = position;
     notifyListeners();
     await _prefs.setString(_lastReadKey, position.key);
+    await _prefs.setInt(_lastReadAtKey, DateTime.now().millisecondsSinceEpoch);
   }
 
   Future<bool> toggleBookmark(int surah, int ayah) async {
@@ -128,11 +153,13 @@ class QuranStore extends ChangeNotifier {
     } else {
       _bookmarks.add(position);
     }
+    _bookmarkStamps[position.key] = DateTime.now().millisecondsSinceEpoch;
     notifyListeners();
     await _prefs.setStringList(
       _bookmarksKey,
       _bookmarks.map((QuranPosition p) => p.key).toList(growable: false),
     );
+    await _prefs.setString(_stampsKey, jsonEncode(_bookmarkStamps));
     return !wasBookmarked;
   }
 }

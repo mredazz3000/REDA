@@ -3,7 +3,7 @@ description: "REDA | رضا — تطبيق إسلامي متكامل للمسل�
 publish_to: 'none'
 
 # النسخة ١.٤.٤: المكتبة الإسلامية بقت من أصول إصدار، فوق الحلقات وخط المصحف.
-version: 1.4.4+12
+version: 1.4.5+13
 
 environment:
   sdk: ^3.14.3
@@ -26,6 +26,7 @@ dependencies:
   audio_service: ^0.18.19
   # تركيز الصوت والمكالمات وخلع السماعة.
   audio_session: ^0.2.4
+  google_sign_in: ^7.2.0
   path_provider: ^2.1.7
   crypto: ^3.0.6
   share_plus: ^13.3.1
