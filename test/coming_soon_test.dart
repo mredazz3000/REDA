@@ -20,18 +20,18 @@ Future<void> openTool(WidgetTester tester, String label) async {
 }
 
 void main() {
-  testWidgets('أداة مش جاهزة بتفتح شاشة «قريبًا» بشرح، مش صفحة فاضية', (
+  testWidgets('مفيش أداة في «المزيد» لسه بتفتح شاشة «قريبًا»', (
     WidgetTester tester,
   ) async {
     await pumpReda(tester);
-    await openTool(tester, 'كروت التهنئة');
+    await tapTab(tester, 'المزيد');
 
-    expect(find.text('قريبًا'), findsWidgets);
-    expect(find.textContaining('كروت جاهزة للمناسبات'), findsOneWidget);
-
-    // مفيش أي زر بيدّعي إنه بينفّذ حاجة.
-    expect(find.byType(ElevatedButton), findsNothing);
-    expect(find.byType(FilledButton), findsNothing);
+    // شبكة الأدوات كلها بقت شاشات حقيقية: مفيش ولا أداة عليها شارة «قريبًا»
+    // ولا «يحتاج صلاحية».
+    final Finder grid = find.byType(GridView);
+    expect(grid, findsOneWidget);
+    expect(find.descendant(of: grid, matching: find.text('قريبًا')), findsNothing);
+    expect(find.descendant(of: grid, matching: find.text('يحتاج صلاحية')), findsNothing);
 
     await disposeReda(tester);
   });
