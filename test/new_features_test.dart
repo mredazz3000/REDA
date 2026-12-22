@@ -7,6 +7,7 @@ import 'package:reda/features/duas/duas_screen.dart';
 import 'package:reda/features/hijri/hijri_calendar_screen.dart';
 import 'package:reda/features/prayer/prayer_controller.dart';
 import 'package:reda/features/ramadan/ramadan_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_helpers.dart';
 
@@ -197,6 +198,7 @@ void main() {
     testWidgets('لو المواقيت مش متاحة، بيقول كده بدل ما يخترع وقت', (
       WidgetTester tester,
     ) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
       final PrayerController prayers = await buildController(ok: false);
       await pumpRamadan(tester, prayers: prayers, today: DateTime(2026, 2, 20));
 

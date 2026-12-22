@@ -11,6 +11,7 @@ import 'package:reda/features/settings/settings_store.dart';
 import 'test_helpers.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('Prayer location and country calculation method', () {
     test('selects country methods and uses MWL for an unmapped country', () {
       expect(calculationMethodForCountry('EG').id, 5);
