@@ -92,7 +92,22 @@ class _CircleScreenState extends State<CircleScreen> {
                   onTap: _onJuzTap,
                 ),
                 const SizedBox(height: 18),
+                _MembersCard(
+                  circle: circle,
+                  uid: widget.controller.uid,
+                  busy: widget.controller.busy,
+                  onRemove: _removeMember,
+                ),
+                const SizedBox(height: 18),
                 _InviteCard(code: _inviteCode, failed: _codeFailed),
+                const SizedBox(height: 18),
+                _MembershipCard(
+                  circle: circle,
+                  isOwner: widget.controller.isOwner,
+                  busy: widget.controller.busy,
+                  onLeave: _leaveCircle,
+                  onDelete: _deleteCircle,
+                ),
               ],
             ),
     );
@@ -179,6 +194,118 @@ class _CircleScreenState extends State<CircleScreen> {
 
   void _snack(String message) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// تأكيد قبل أي حاجة مش بترجع. بيرجع true لو المستخدم وافق.
+  Future<bool> _confirm({
+    required String title,
+    required String body,
+    required String confirmLabel,
+  }) async {
+    final bool? answer = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text(title),
+        content: Text(
+          body,
+          style: const TextStyle(fontSize: 13, height: 1.8),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(confirmLabel, style: const TextStyle(color: RedaColors.danger)),
+          ),
+        ],
+      ),
+    );
+    return answer ?? false;
+  }
+
+  Future<void> _leaveCircle() async {
+    final Circle? circle = widget.controller.circle;
+    if (circle == null) {
+      return;
+    }
+    final bool confirmed = await _confirm(
+      title: 'خروج من الحلقة',
+      body: 'هتخرج من «${circle.name}».\n\n'
+          'الأجزاء اللي حجزتها ولسه ما خلصتهاش هترجع متاحة لحد تاني يقراها. '
+          'الأجزاء اللي خلّصتها بتفضل محسوبة في الختمة باسمك.\n\n'
+          'الحلقة نفسها بتفضل شغالة لباقي الأعضاء، وهتختفي من «حلقاتي».',
+      confirmLabel: 'تأكيد الخروج',
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+    final bool done = await widget.controller.leaveCircle();
+    if (!mounted) {
+      return;
+    }
+    if (!done) {
+      _snack(widget.controller.errorMessage.isEmpty ? 'الخروج ما تمش.' : widget.controller.errorMessage);
+      return;
+    }
+    _snack('خرجت من «${circle.name}».');
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _deleteCircle() async {
+    final Circle? circle = widget.controller.circle;
+    if (circle == null) {
+      return;
+    }
+    final bool confirmed = await _confirm(
+      title: 'حذف الحلقة',
+      body: '«${circle.name}» هتتحذف لكل الأعضاء.\n\n'
+          'اللي هيحصل: الحلقة هتختفي من قايمة كل عضو، كود الدعوة هيبقى ملغي، '
+          'وكل الأجزاء اللي اتحجزت هتتشال. التقدّم كله وأسماء اللي قراوا هيتضيعوا.\n\n'
+          'الحذف مفيش رجوع فيه.',
+      confirmLabel: 'تأكيد الحذف',
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+    final bool done = await widget.controller.deleteCircle();
+    if (!mounted) {
+      return;
+    }
+    if (!done) {
+      _snack(widget.controller.errorMessage.isEmpty ? 'الحذف ما تمش.' : widget.controller.errorMessage);
+      return;
+    }
+    _snack('اتحذفت «${circle.name}».');
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _removeMember(CircleMember member) async {
+    final Circle? circle = widget.controller.circle;
+    if (circle == null) {
+      return;
+    }
+    final bool confirmed = await _confirm(
+      title: 'شيل ${member.name}',
+      body: 'هتشيل «${member.name}» من «${circle.name}».\n\n'
+          'الأجزاء اللي حجزها ولسه ما خلصهاش هترجع متاحة. اللي خلّصها بتفضل '
+          'محسوبة في الختمة.\n\n'
+          'لو لسه معاه كود الدعوة، يقدر ينضم تاني بيه — الكود مش بيتغيّر.',
+      confirmLabel: 'شيله',
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+    final bool done = await widget.controller.removeMember(member.uid);
+    if (!mounted) {
+      return;
+    }
+    if (!done) {
+      _snack(widget.controller.errorMessage.isEmpty ? 'الشيل ما تمش.' : widget.controller.errorMessage);
+      return;
+    }
+    _snack('اتشال «${member.name}» من الحلقة.');
   }
 }
 
@@ -348,7 +475,9 @@ class _JuzGrid extends StatelessWidget {
                   )
                 else
                   Text(
-                    slot.ownerName ?? slot.state.label,
+                    circle.juzOwnerLeft(slot)
+                        ? '${slot.ownerName ?? ''} (خرج)'
+                        : (slot.ownerName ?? slot.state.label),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: accent, fontSize: 10.5),
@@ -420,6 +549,154 @@ class _InviteCard extends StatelessWidget {
           const Text(
             'ابعت الكود ده لأصحابك، وهما ينضموا بيه من «حلقات رضا».',
             style: TextStyle(color: RedaColors.muted, fontSize: 11.5, height: 1.7),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// الأعضاء: مين في الحلقة، ومين صاحبها، وشيل عضو لو انت صاحبها.
+class _MembersCard extends StatelessWidget {
+  const _MembersCard({
+    required this.circle,
+    required this.uid,
+    required this.busy,
+    required this.onRemove,
+  });
+
+  final Circle circle;
+  final String uid;
+  final bool busy;
+  final ValueChanged<CircleMember> onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool iAmOwner = circle.isOwner(uid);
+    return RedaCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Expanded(
+                child: Text(
+                  'الأعضاء',
+                  style: TextStyle(color: RedaColors.ink, fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ),
+              Text(
+                arabicNumber(circle.memberCount),
+                style: const TextStyle(color: RedaColors.muted, fontSize: 12),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (circle.members.isEmpty)
+            const Text(
+              'بيتحمّل…',
+              style: TextStyle(color: RedaColors.muted, fontSize: 12),
+            )
+          else
+            for (final CircleMember member in circle.members)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        member.name.trim().isEmpty ? 'عضو' : member.name,
+                        style: const TextStyle(color: RedaColors.ink, fontSize: 13),
+                      ),
+                    ),
+                    if (member.isOwner)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: RedaColors.gold.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: RedaColors.gold.withValues(alpha: 0.35)),
+                        ),
+                        child: const Text(
+                          'صاحب الحلقة',
+                          style: TextStyle(color: RedaColors.gold, fontSize: 10.5),
+                        ),
+                      ),
+                    if (iAmOwner && !member.isOwner)
+                      IconButton(
+                        tooltip: 'شيل ${member.name}',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.person_remove_rounded, size: 18, color: RedaColors.danger),
+                        onPressed: busy ? null : () => onRemove(member),
+                      ),
+                  ],
+                ),
+              ),
+          if (iAmOwner) ...<Widget>[
+            const SizedBox(height: 6),
+            const Text(
+              'انت صاحب الحلقة، فتقدر تشيل أي عضو. اللي بيشيل عضو بيشيل حجزه، مش قرايته اللي خلّصها.',
+              style: TextStyle(color: RedaColors.muted, fontSize: 11.5, height: 1.7),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// الخروج من الحلقة أو حذفها، مع توضيح اللي هيضيع قبل التأكيد.
+class _MembershipCard extends StatelessWidget {
+  const _MembershipCard({
+    required this.circle,
+    required this.isOwner,
+    required this.busy,
+    required this.onLeave,
+    required this.onDelete,
+  });
+
+  final Circle circle;
+  final bool isOwner;
+  final bool busy;
+  final VoidCallback onLeave;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return RedaCard(
+      borderColor: RedaColors.danger.withValues(alpha: 0.35),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            isOwner ? 'حذف الحلقة' : 'الخروج من الحلقة',
+            style: const TextStyle(
+              color: RedaColors.ink,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            isOwner
+                ? 'انت صاحب الحلقة، ومفيش خروج لصاحبها — لو مش عايز تكمّل، احذفها. '
+                    'الحذف بيشيلها من عند كل الأعضاء، ومفيش رجوع فيه.'
+                : 'لو مش عايز تكمّل، تقدر تخرج. الأجزاء اللي خلّصتها بتفضل محسوبة في الختمة، '
+                    'واللي حجزتها ولسه ما خلصتهاش بترجع متاحة لحد تاني.',
+            style: const TextStyle(color: RedaColors.muted, fontSize: 12, height: 1.8),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: busy ? null : (isOwner ? onDelete : onLeave),
+              style: TextButton.styleFrom(foregroundColor: RedaColors.danger),
+              icon: Icon(
+                isOwner ? Icons.delete_forever_rounded : Icons.logout_rounded,
+                size: 18,
+              ),
+              label: Text(isOwner ? 'احذف الحلقة' : 'اخرج من الحلقة'),
+            ),
           ),
         ],
       ),

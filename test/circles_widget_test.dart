@@ -91,7 +91,8 @@ void main() {
 
     expect(find.text('الجزء ١'), findsOneWidget);
     expect(find.text('محمد'), findsWidgets);
-    expect(find.text('أحمد'), findsOneWidget);
+    // صاحب الجزء مش عضو في الحلقة، فالشاشة بتوضّح إنه خرج.
+    expect(find.textContaining('أحمد'), findsOneWidget);
     expect(find.textContaining('خلصت'), findsWidgets);
     expect(find.textContaining('٪'), findsWidgets);
   });

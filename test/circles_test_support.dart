@@ -5,16 +5,40 @@ import 'package:reda/features/circles/circles_repository.dart';
 
 /// مستودع وهمي بيحاكي عقد السيرفر بالظبط:
 /// الحجز عملية ذرّية — الجزء المحجوز مستحيل يتحجز تاني.
+///
+/// وبيمحاكي كمان الخروج والحذف والشيل بنفس ترتيب التنفيذ الحقيقي:
+/// الأجزاء اللي لسه مقراهاش بترجع متاحة، والمكتملة بتفضل محسوبة،
+/// وسجل الحلقة بيتشال من قايمة كل عضو.
 class FakeCirclesRepository implements CirclesRepository {
   FakeCirclesRepository({this.offline = false, this.displayNameValue = ''});
 
   bool offline;
   String displayNameValue;
+
+  /// الـuid بتاع اللي بيعمل الاختبار. بيتغيّر عشان نجرّب أكتر من شخص.
+  String me = 'uid-me';
+
   final Map<String, Map<int, JuzSlot>> claims = <String, Map<int, JuzSlot>>{};
   final Map<String, String> names = <String, String>{};
   final Map<String, String> codes = <String, String>{};
+
+  /// صاحب كل حلقة.
+  final Map<String, String> owners = <String, String>{};
+
+  /// أعضاء كل حلقة.
+  final Map<String, Set<String>> members = <String, Set<String>>{};
+
+  /// سجل «حلقاتي» لكل مستخدم.
+  final Map<String, Set<String>> index = <String, Set<String>>{};
+
+  /// أسماء الأعضاء، عشان الشاشة تعرض أسماء حقيقية.
+  final Map<String, String> memberNames = <String, String>{};
+
   int createCalls = 0;
   int claimAttempts = 0;
+  int leaveCalls = 0;
+  int deleteCalls = 0;
+  int removeCalls = 0;
 
   /// لما بتتحط، كل حجز بيستنى لحد ما تتفتح — عشان نحاكي اتنين بيدوسوا في نفس اللحظة.
   Completer<void>? raceGate;
@@ -28,7 +52,7 @@ class FakeCirclesRepository implements CirclesRepository {
   @override
   Future<String> ensureSignedIn() async {
     _checkOnline();
-    return 'uid-me';
+    return me;
   }
 
   @override
@@ -47,7 +71,11 @@ class FakeCirclesRepository implements CirclesRepository {
     names[id] = name.trim();
     codes[id] = 'ABC234';
     claims[id] = <int, JuzSlot>{};
-    return Circle(id: id, name: name.trim(), createdBy: 'uid-me', slots: Circle.emptySlots());
+    owners[id] = me;
+    members[id] = <String>{me};
+    memberNames[me] = displayName.trim();
+    index.putIfAbsent(me, () => <String>{}).add(id);
+    return Circle(id: id, name: name.trim(), createdBy: me, slots: Circle.emptySlots());
   }
 
   @override
@@ -57,8 +85,16 @@ class FakeCirclesRepository implements CirclesRepository {
     if (normalized != 'ABC234') {
       throw CirclesException(CirclesError.invalidCode);
     }
-    claims.putIfAbsent('circle-1', () => <int, JuzSlot>{});
-    return _circle('circle-1');
+    const String circleId = 'circle-1';
+    claims.putIfAbsent(circleId, () => <int, JuzSlot>{});
+    names.putIfAbsent(circleId, () => 'ختمة');
+    codes.putIfAbsent(circleId, () => 'ABC234');
+    owners.putIfAbsent(circleId, () => 'uid-owner');
+    members.putIfAbsent(circleId, () => <String>{'uid-owner'}).add(me);
+    memberNames[me] = displayName.trim();
+    memberNames.putIfAbsent('uid-owner', () => 'صاحب الحلقة');
+    index.putIfAbsent(me, () => <String>{}).add(circleId);
+    return _circle(circleId);
   }
 
   @override
@@ -71,12 +107,16 @@ class FakeCirclesRepository implements CirclesRepository {
 
   @override
   Stream<List<CircleSummary>> watchMyCircles() async* {
+    final Set<String> mine = index[me] ?? <String>{};
     yield <CircleSummary>[
-      for (final String id in claims.keys)
+      for (final String id in mine)
         CircleSummary(
           id: id,
           name: names[id] ?? '',
-          completed: claims[id]!.values.where((JuzSlot s) => s.state == JuzState.done).length,
+          completed: (claims[id] ?? <int, JuzSlot>{})
+              .values
+              .where((JuzSlot s) => s.state == JuzState.done)
+              .length,
         ),
     ];
   }
@@ -100,7 +140,7 @@ class FakeCirclesRepository implements CirclesRepository {
     map[number] = JuzSlot(
       number: number,
       state: JuzState.reading,
-      ownerUid: 'uid-me',
+      ownerUid: me,
       ownerName: displayName,
     );
   }
@@ -113,7 +153,7 @@ class FakeCirclesRepository implements CirclesRepository {
     if (slot == null) {
       throw CirclesException(CirclesError.notFound);
     }
-    if (slot.ownerUid != 'uid-me') {
+    if (slot.ownerUid != me) {
       throw CirclesException(CirclesError.notOwner);
     }
     map.remove(number);
@@ -127,7 +167,7 @@ class FakeCirclesRepository implements CirclesRepository {
     if (slot == null) {
       throw CirclesException(CirclesError.notFound);
     }
-    if (slot.ownerUid != 'uid-me') {
+    if (slot.ownerUid != me) {
       throw CirclesException(CirclesError.notOwner);
     }
     map[number] = JuzSlot(
@@ -147,12 +187,78 @@ class FakeCirclesRepository implements CirclesRepository {
     return createCircle(name: names[previousCircleId] ?? '', displayName: displayName);
   }
 
+  @override
+  Future<void> leaveCircle(String circleId) async {
+    _checkOnline();
+    leaveCalls++;
+    if (owners[circleId] == me) {
+      throw CirclesException(CirclesError.ownerMustDelete);
+    }
+    _releaseUnfinished(circleId, me);
+    index[me]?.remove(circleId);
+    members[circleId]?.remove(me);
+  }
+
+  @override
+  Future<void> deleteCircle(String circleId) async {
+    _checkOnline();
+    deleteCalls++;
+    if (owners[circleId] != me) {
+      throw CirclesException(CirclesError.notOwner);
+    }
+    for (final String uid in members[circleId] ?? <String>{}) {
+      index[uid]?.remove(circleId);
+    }
+    members.remove(circleId);
+    claims.remove(circleId);
+    names.remove(circleId);
+    codes.remove(circleId);
+    owners.remove(circleId);
+  }
+
+  @override
+  Future<void> removeMember({required String circleId, required String memberUid}) async {
+    _checkOnline();
+    removeCalls++;
+    if (owners[circleId] != me) {
+      throw CirclesException(CirclesError.notOwner);
+    }
+    if (memberUid == me) {
+      throw CirclesException(CirclesError.notAllowed);
+    }
+    _releaseUnfinished(circleId, memberUid);
+    index[memberUid]?.remove(circleId);
+    members[circleId]?.remove(memberUid);
+  }
+
+  /// الأجزاء اللي الشخص ده حجزها ولسه ما خلصهاش. المكتملة بتفضل زي ما هي.
+  void _releaseUnfinished(String circleId, String uid) {
+    final Map<int, JuzSlot> map = claims[circleId] ?? <int, JuzSlot>{};
+    for (final int number in map.keys.toList()) {
+      final JuzSlot slot = map[number]!;
+      if (slot.ownerUid == uid && slot.state != JuzState.done) {
+        map.remove(number);
+      }
+    }
+  }
+
   Circle _circle(String id) {
     final Map<int, JuzSlot> map = claims[id] ?? <int, JuzSlot>{};
+    final String owner = owners[id] ?? me;
+    final Set<String> uids = members[id] ?? <String>{owner};
     return Circle(
       id: id,
       name: names[id] ?? '',
-      createdBy: 'uid-me',
+      createdBy: owner,
+      memberCount: uids.length,
+      members: <CircleMember>[
+        for (final String uid in uids)
+          CircleMember(
+            uid: uid,
+            name: memberNames[uid] ?? (uid == me ? displayNameValue : 'عضو'),
+            isOwner: uid == owner,
+          ),
+      ],
       slots: List<JuzSlot>.generate(
         kTotalJuz,
         (int index) => map[index + 1] ?? JuzSlot(number: index + 1, state: JuzState.available),

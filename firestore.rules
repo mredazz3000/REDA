@@ -4,11 +4,29 @@ rules_version = '2';
 //
 // الفكرة: الحلقة مقفولة على اللي انضم ليها، والجزء بيتحجز مرة واحدة بس،
 // وصاحبه هو الوحيد اللي يقدر يغيّر حالته أو يسيبه.
+//
+// والخروج والحذف بيتمّوا بنفس المنطق:
+//   • العضو بيقدر يخرج بنفسه (بس مش صاحب الحلقة).
+//   • صاحب الحلقة بيقدر يشيل عضو، أو يحذف الحلقة كلها.
+//   • مفيش صلاحية زيادة عن كده: التعديل على الحلقة نفسها لسه ممنوع،
+//     ومحدش بيقدر يمسح عضوية حد تاني غير صاحب الحلقة.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() {
       return request.auth != null;
+    }
+
+    function circlePath(circleId) {
+      return /databases/$(database)/documents/circles/$(circleId);
+    }
+
+    function circleExists(circleId) {
+      return exists(circlePath(circleId));
+    }
+
+    function circleDoc(circleId) {
+      return get(circlePath(circleId)).data;
     }
 
     // هل اللي بيكتب عضو في الحلقة دي؟
@@ -17,8 +35,12 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/circles/$(circleId)/members/$(request.auth.uid));
     }
 
-    function circleDoc(circleId) {
-      return get(/databases/$(database)/documents/circles/$(circleId)).data;
+    // هل اللي بيكتب صاحب الحلقة؟ (لازم نتأكد إن الحلقة موجودة الأول،
+    // لأن get على مستند مش موجود بيرمي خطأ في القواعد ويرفض العملية.)
+    function isCircleOwner(circleId) {
+      return signedIn()
+        && circleExists(circleId)
+        && circleDoc(circleId).createdBy == request.auth.uid;
     }
 
     function codeDoc(code) {
@@ -44,8 +66,11 @@ service cloud.firestore {
         && validName(request.resource.data.name)
         && request.resource.data.createdAt == request.time;
 
-      // الحلقة نفسها مش بتتعدل ومش بتتمسح: التقدّم والحالة محسوبين من الأجزاء.
-      allow update, delete: if false;
+      // الحلقة نفسها مش بتتعدل: التقدّم والحالة محسوبين من الأجزاء.
+      allow update: if false;
+
+      // الحذف: صاحب الحلقة بس. ده اللي بيقفل الحلقة على كل الأعضاء.
+      allow delete: if isCircleOwner(circleId);
     }
 
     // ---------- الأعضاء ----------
@@ -57,7 +82,7 @@ service cloud.firestore {
         && memberId == request.auth.uid
         && request.resource.data.uid == request.auth.uid
         && validName(request.resource.data.name)
-        && exists(/databases/$(database)/documents/circles/$(circleId))
+        && exists(circlePath(circleId))
         && request.resource.data.code is string
         && validCode(request.resource.data.code)
         && exists(/databases/$(database)/documents/inviteCodes/$(request.resource.data.code))
@@ -70,8 +95,16 @@ service cloud.firestore {
         && request.resource.data.code == resource.data.code
         && validName(request.resource.data.name);
 
-      // مفيش خروج من حلقة ولا طرد في النسخة دي.
-      allow delete: if false;
+      // الخروج والشيل:
+      //   • العضو بيشيل عضويته هو، بشرط إنه مش صاحب الحلقة — صاحب الحلقة
+      //     بيحذف الحلقة، مش بيخرج منها ويسيبها من غير حد مسؤول عنها.
+      //   • صاحب الحلقة بيشيل أي عضو تاني.
+      allow delete: if signedIn()
+        && circleExists(circleId)
+        && (
+          (memberId == request.auth.uid && circleDoc(circleId).createdBy != request.auth.uid)
+          || (memberId != request.auth.uid && circleDoc(circleId).createdBy == request.auth.uid)
+        );
     }
 
     // ---------- الأجزاء ----------
@@ -100,8 +133,14 @@ service cloud.firestore {
         && request.resource.data.ownerName == resource.data.ownerName
         && request.resource.data.number == resource.data.number;
 
-      // فك الحجز: صاحب الجزء بس.
-      allow delete: if isMember(circleId) && resource.data.ownerUid == request.auth.uid;
+      // فك الحجز: صاحب الجزء بيشيل حجزه بنفسه.
+      // وصاحب الحلقة بيشيل حجز أي عضو — ده اللي بيخلّي «شيل عضو» و«احذف
+      // الحلقة» ينفعوا ينضّفوا الأجزاء، ومن غير كده تفضل أجزاء محجوزة لغير أعضاء.
+      allow delete: if circleExists(circleId)
+        && (
+          (isMember(circleId) && resource.data.ownerUid == request.auth.uid)
+          || circleDoc(circleId).createdBy == request.auth.uid
+        );
     }
 
     // ---------- أكواد الدعوة ----------
@@ -115,10 +154,16 @@ service cloud.firestore {
         && request.resource.data.code == code
         && request.resource.data.circleId is string
         && request.resource.data.createdBy == request.auth.uid
-        && exists(/databases/$(database)/documents/circles/$(request.resource.data.circleId))
+        && exists(circlePath(request.resource.data.circleId))
         && circleDoc(request.resource.data.circleId).createdBy == request.auth.uid;
 
-      allow update, delete: if false;
+      allow update: if false;
+
+      // الكود بيتشال مع الحلقة: صاحبها بس، ولازم الحلقة تكون لسه موجودة.
+      allow delete: if signedIn()
+        && resource.data.circleId is string
+        && exists(circlePath(resource.data.circleId))
+        && circleDoc(resource.data.circleId).createdBy == request.auth.uid;
     }
 
     // ---------- سجل الحلقات بتاع كل مستخدم ----------
@@ -129,7 +174,15 @@ service cloud.firestore {
         && request.resource.data.circleId == circleId
         && isMember(circleId);
       allow update: if false;
-      allow delete: if false;
+
+      // الحذف: صاحب السجل بيشيل حلقة من قايمته، أو صاحب الحلقة بينضّف
+      // قايمة كل عضو لما يحذف الحلقة أو يشيل عضو. من غير التانية دي،
+      // الأعضاء بيفضلوا شايفين حلقات ميتة في «حلقاتي».
+      allow delete: if signedIn()
+        && (
+          uid == request.auth.uid
+          || (circleExists(circleId) && circleDoc(circleId).createdBy == request.auth.uid)
+        );
     }
 
     // أي حاجة تانية: ممنوعة.
