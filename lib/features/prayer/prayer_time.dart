@@ -86,15 +86,20 @@ NextPrayer? nextPrayer(Map<String, String> timings, {double? nowMinutes}) {
   );
 }
 
-/// «باقي ٥ ساعات و٩ دقايق».
-String countdownText(int minutesLeft) {
+/// الوقت المتبقي من غير كلمة «باقي»: «٥ ساعات و٩ دقايق».
+///
+/// الدقايق دايمًا بين ٠ و٥٩، ومفيش سالب.
+String remainingText(int minutesLeft) {
   final int total = minutesLeft < 0 ? 0 : minutesLeft;
   final int h = total ~/ 60;
   final int m = total % 60;
-  if (h == 0) return 'باقي ${arabicNumber(m)} دقيقة';
-  if (m == 0) return 'باقي ${arabicNumber(h)} ساعة';
-  return 'باقي ${arabicNumber(h)} ساعة و${arabicNumber(m)} دقيقة';
+  if (h == 0) return '${arabicNumber(m)} دقيقة';
+  if (m == 0) return '${arabicNumber(h)} ساعة';
+  return '${arabicNumber(h)} ساعة و${arabicNumber(m)} دقيقة';
 }
+
+/// «باقي ٥ ساعات و٩ دقايق».
+String countdownText(int minutesLeft) => 'باقي ${remainingText(minutesLeft)}';
 
 /// أيقونة كل وقت صلاة.
 IconData prayerIcon(String key) {

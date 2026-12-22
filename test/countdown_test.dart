@@ -18,11 +18,11 @@ int arabicToInt(String value) {
 
 /// بيطلّع عدد الدقايق من نص العد التنازلي.
 int minutesPart(String text) {
-  final RegExpMatch? withHours = RegExp(r'ساعة و(.+?) دقيقة').firstMatch(text);
+  final RegExpMatch? withHours = RegExp(r'ساعة و(\S+) دقيقة').firstMatch(text);
   if (withHours != null) return arabicToInt(withHours.group(1)!);
-  final RegExpMatch? onlyMinutes = RegExp(r'باقي (.+?) دقيقة').firstMatch(text);
+  final RegExpMatch? onlyMinutes = RegExp(r'(?:باقي |^)(\S+) دقيقة').firstMatch(text);
   if (onlyMinutes != null) return arabicToInt(onlyMinutes.group(1)!);
-  return 0; // «باقي X ساعة» من غير دقايق
+  return 0; // «X ساعة» من غير دقايق
 }
 
 Widget wrap(Widget child) => MaterialApp(
@@ -80,9 +80,9 @@ void main() {
             ),
           ),
         );
-        final Text text = tester.widget<Text>(find.byType(Text));
+        final Text text = tester.widget<Text>(find.byType(Text).last);
         final String value = text.data!;
-        expect(value, countdownText(minutes), reason: 'الدقايق $minutes');
+        expect(value, remainingText(minutes), reason: 'الدقايق $minutes');
         expect(minutesPart(value), inInclusiveRange(0, 59), reason: 'النص "$value"');
       }
     });
@@ -103,6 +103,7 @@ void main() {
       );
 
       expect(find.text('الوقت دخل'), findsOneWidget);
+      expect(find.text('الصلاة دخلت'), findsOneWidget);
       expect(find.textContaining('٢٤ ساعة'), findsNothing);
 
       // مؤقت العدّاد بيشتغل كل ٢٠ ثانية، وبيبلّغ الأب مرة واحدة بس.
@@ -124,11 +125,12 @@ void main() {
           ),
         ),
       );
-      expect(find.text('باقي ٢ ساعة و٩ دقيقة'), findsOneWidget);
+      expect(find.text('باقي على الصلاة'), findsOneWidget);
+      expect(find.text('٢ ساعة و٩ دقيقة'), findsOneWidget);
 
       now = start.add(const Duration(minutes: 1));
       await tester.pump(const Duration(seconds: 21));
-      expect(find.text('باقي ٢ ساعة و٨ دقيقة'), findsOneWidget);
+      expect(find.text('٢ ساعة و٨ دقيقة'), findsOneWidget);
 
       now = start.add(const Duration(minutes: 129));
       await tester.pump(const Duration(seconds: 21));
