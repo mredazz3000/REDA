@@ -190,7 +190,7 @@ class BuildTests(unittest.TestCase):
                 text=True,
                 check=True,
             )
-            for name in ("library-index.json", "sample/v01.json", "sample/v02.json"):
+            for name in ("library-index.json", "sample-v01.json", "sample-v02.json"):
                 fresh = os.path.join(tmp, name)
                 kept = os.path.join(golden, name)
                 self.assertTrue(os.path.exists(kept), f"{name} مش محفوظ")

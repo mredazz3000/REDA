@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reda/library/book_reader_screen.dart';
+import 'package:reda/library/library_catalogue.dart';
 import 'package:reda/library/library_models.dart';
 import 'package:reda/library/library_repository.dart';
 import 'package:reda/library/library_search.dart';
@@ -332,6 +333,28 @@ void main() {
       await failing.load();
       expect(failing.manifest, isNull);
       expect(failing.loadError, isNotNull);
+    });
+  });
+
+  group('مكان ملفات المكتبة', () {
+    test('الملفات من أصول إصدار مش من فرع في الريبو', () {
+      expect(LibraryCatalogue.baseUrl, contains('/releases/download/'),
+          reason: 'الفرع ممكن يتمسح؛ أصول الإصدار بتفضل');
+      expect(LibraryCatalogue.baseUrl, isNot(contains('raw.githubusercontent.com')));
+    });
+
+    test('أسماء الملفات مسطّحة، لأن أصول الإصدار مابتدعمش الشرطة المائلة', () {
+      final LibraryManifest manifest = testManifest();
+      for (final LibraryBook book in manifest.books) {
+        for (final LibraryVolumeFile file in book.files) {
+          expect(file.name, isNot(contains('/')));
+          expect(file.name, endsWith('.json'));
+        }
+      }
+    });
+
+    test('الفهرس نفسه بيتجاب من نفس الجذر', () {
+      expect(LibraryCatalogue.baseUrl, endsWith('library-content-v1'));
     });
   });
 

@@ -8,10 +8,13 @@ library;
 class LibraryCatalogue {
   const LibraryCatalogue._();
 
-  /// جذر ملفات المكتبة على GitHub (فرع `library-content`، بيتولّد بـ
-  /// `tool/library_build.py`). ثابت ومحتواه مش بيتغيّر إلا ببناء جديد.
+  /// جذر ملفات المكتبة: أصول إصدار `library-content-v1` على GitHub، وبتتولّد
+  /// بـ `tool/library_build.py`.
+  ///
+  /// أصول الإصدار مابتروحش لو الفرع اتمسح، فالمكتبة مش معتمدة على فرع في
+  /// الريبو. اللي بيفضل شرط واحد: الريبو موجود ومتاح للعامة.
   static const String baseUrl =
-      'https://raw.githubusercontent.com/mredazz3000/REDA/library-content/content';
+      'https://github.com/mredazz3000/REDA/releases/download/library-content-v1';
 
   /// أقل وأكبر حجم خط للقراءة.
   static const double minFontSize = 16;

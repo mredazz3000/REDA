@@ -21,14 +21,14 @@
       "files": [
         {
           "volume": 1,
-          "name": "sample/v01.json",
+          "name": "sample-v01.json",
           "bytes": 500,
           "sha256": "96a4207abcc7106414fa5c91dc6feec524bf525a757421b0b0d6ba629e374454",
           "chapters": 2
         },
         {
           "volume": 2,
-          "name": "sample/v02.json",
+          "name": "sample-v02.json",
           "bytes": 379,
           "sha256": "bcde09a09cb5f0e910a6dd09326df912a74fd455a293415d43b93a0670d3b8bd",
           "chapters": 2
