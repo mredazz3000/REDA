@@ -9,6 +9,7 @@ class PrayerLocation {
     required this.countryName,
     required this.latitude,
     required this.longitude,
+    this.timeZone,
     this.followsDevice = false,
   });
 
@@ -20,6 +21,7 @@ class PrayerLocation {
     countryName: 'مصر',
     latitude: 30.06263,
     longitude: 31.24967,
+    timeZone: 'Africa/Cairo',
   );
 
   final String? cityId;
@@ -28,6 +30,14 @@ class PrayerLocation {
   final String countryName;
   final double latitude;
   final double longitude;
+
+  /// The selected city's IANA time zone, such as `Europe/Berlin`.
+  ///
+  /// The screen shows that city's wall-clock times, so the alarm has to ring
+  /// at those hours in that zone. Null only on a location saved before the
+  /// zone was stored: then the old device-local behaviour is kept until the
+  /// city is picked again or resolved from the device.
+  final String? timeZone;
 
   /// If true, the saved coordinates are refreshed from the device on app load.
   final bool followsDevice;
@@ -65,6 +75,7 @@ class PrayerLocation {
         'countryName': countryName,
         'latitude': latitude,
         'longitude': longitude,
+        'timeZone': timeZone,
         'followsDevice': followsDevice,
       };
 
@@ -78,6 +89,7 @@ class PrayerLocation {
       cityName: json['cityName'] is String ? json['cityName'] as String : 'القاهرة',
       countryCode: json['countryCode'] is String ? json['countryCode'] as String : 'EG',
       countryName: json['countryName'] is String ? json['countryName'] as String : 'مصر',
+      timeZone: json['timeZone'] is String ? json['timeZone'] as String : null,
       latitude: latitude.toDouble(),
       longitude: longitude.toDouble(),
       followsDevice: json['followsDevice'] == true,
@@ -91,6 +103,7 @@ class PrayerLocation {
     required String countryName,
     required double latitude,
     required double longitude,
+    String? timeZone,
   }) =>
       PrayerLocation(
         cityId: id,
@@ -99,6 +112,7 @@ class PrayerLocation {
         countryName: countryName,
         latitude: latitude,
         longitude: longitude,
+        timeZone: timeZone,
       );
 
   factory PrayerLocation.fromDevice({
@@ -108,6 +122,7 @@ class PrayerLocation {
     required String countryName,
     required double latitude,
     required double longitude,
+    String? timeZone,
   }) =>
       PrayerLocation(
         cityId: cityId,
@@ -116,6 +131,7 @@ class PrayerLocation {
         countryName: countryName,
         latitude: latitude,
         longitude: longitude,
+        timeZone: timeZone,
         followsDevice: true,
       );
 
@@ -126,6 +142,7 @@ class PrayerLocation {
     String? countryName,
     double? latitude,
     double? longitude,
+    String? timeZone,
     bool? followsDevice,
   }) =>
       PrayerLocation(
@@ -135,6 +152,7 @@ class PrayerLocation {
         countryName: countryName ?? this.countryName,
         latitude: latitude ?? this.latitude,
         longitude: longitude ?? this.longitude,
+        timeZone: timeZone ?? this.timeZone,
         followsDevice: followsDevice ?? this.followsDevice,
       );
 

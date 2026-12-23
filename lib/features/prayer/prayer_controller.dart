@@ -135,6 +135,8 @@ class PrayerController extends ChangeNotifier {
 
   Future<void> _activate(PrayerLocation selection) async {
     final int generation = ++_generation;
+    selection = await _withCityClock(selection);
+    if (_isStale(generation)) return;
     _selection = selection;
     _loading = true;
     _error = null;
@@ -218,7 +220,27 @@ class PrayerController extends ChangeNotifier {
       countryName: nearest?.localizedCountry ?? '',
       latitude: fix.latitude,
       longitude: fix.longitude,
+      timeZone: nearest?.timeZone,
     );
+  }
+
+  /// المدينة المختارة قبل ما كان التوقيت بيتحفظ معاها (أي اختيار محفوظ من
+  /// نسخة أقدم) بتاخد توقيتها من كتالوج المدن المحزّم مرة واحدة، ويتحفظ،
+  /// عشان الأذان ما يفضلش على ساعة الموبايل لحد ما يختار المدينة تاني.
+  Future<PrayerLocation> _withCityClock(PrayerLocation location) async {
+    if (location.timeZone != null) return location;
+    final String? cityId = location.cityId;
+    if (cityId == null) return location;
+    try {
+      final PrayerCityCatalogue catalogue = await PrayerCityCatalogue.load();
+      final PrayerCity? city = catalogue.cityById(cityId);
+      if (city == null) return location;
+      final PrayerLocation enriched = location.copyWith(timeZone: city.timeZone);
+      await _settings?.setPrayerLocation(enriched);
+      return enriched;
+    } catch (_) {
+      return location;
+    }
   }
 
   String _errorMessage(Object error) =>

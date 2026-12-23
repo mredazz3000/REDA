@@ -16,6 +16,7 @@ class PrayerCity {
     required this.longitude,
     required this.population,
     required this.arabicAliases,
+    required this.timeZone,
   });
 
   final String id;
@@ -28,6 +29,9 @@ class PrayerCity {
   final int population;
   final List<String> arabicAliases;
 
+  /// The city's IANA time zone from the GeoNames export, e.g. `Asia/Riyadh`.
+  final String timeZone;
+
   String get localizedName => arabicAliases.isNotEmpty ? arabicAliases.first : name;
   String get localizedCountry => localizedCountryName(countryCode, countryName);
   String get label => '$localizedName · $localizedCountry';
@@ -39,6 +43,7 @@ class PrayerCity {
         countryName: localizedCountry,
         latitude: latitude,
         longitude: longitude,
+        timeZone: timeZone,
       );
 
   Iterable<String> get searchTerms sync* {
@@ -96,6 +101,7 @@ class PrayerCityCatalogue {
         longitude: (item['lon'] as num).toDouble(),
         population: (item['population'] as num).toInt(),
         arabicAliases: aliases,
+        timeZone: item['tz'] as String,
       );
     }).toList(growable: false);
     return PrayerCityCatalogue._(cities);
