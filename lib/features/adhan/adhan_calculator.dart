@@ -10,6 +10,7 @@ library;
 
 import 'package:adhan_dart/adhan_dart.dart';
 
+import '../prayer/city_clock.dart';
 import '../prayer/prayer_location.dart';
 
 /// معاملات الحساب لطريقة Aladhan، أو null لو الطريقة مش مدعومة.
@@ -151,7 +152,9 @@ CalculationParameters _parameters(
 
 /// مواقيت الصلوات الخمس لليوم ده على الجهاز، أو null لو الطريقة مش مدعومة.
 ///
-/// بترجّع أوقات محلية (DateTime محلي)، والتحويل من UTC بيحصل هنا مرة واحدة.
+/// بترجّع أوقات على ساعة المدينة المختارة، مش على ساعة الموبايل: المكتبة
+/// بترجّع UTC، والتحويل بيحصل هنا مرة واحدة بتوقيت المدينة. موبايل في برلين
+/// والقاهرة مختارة لازم يضرب الأذان على ساعة القاهرة.
 Map<String, DateTime>? calculatePrayerTimes({
   required PrayerLocation location,
   required DateTime day,
@@ -164,11 +167,12 @@ Map<String, DateTime>? calculatePrayerTimes({
     coordinates: Coordinates(location.latitude, location.longitude),
     calculationParameters: parameters,
   );
+  final String? zone = location.timeZone;
   return <String, DateTime>{
-    'Fajr': times.fajr.toLocal(),
-    'Dhuhr': times.dhuhr.toLocal(),
-    'Asr': times.asr.toLocal(),
-    'Maghrib': times.maghrib.toLocal(),
-    'Isha': times.isha.toLocal(),
+    'Fajr': inCityClock(times.fajr, zone),
+    'Dhuhr': inCityClock(times.dhuhr, zone),
+    'Asr': inCityClock(times.asr, zone),
+    'Maghrib': inCityClock(times.maghrib, zone),
+    'Isha': inCityClock(times.isha, zone),
   };
 }

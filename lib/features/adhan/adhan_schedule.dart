@@ -2,6 +2,7 @@
 library;
 
 import '../fajr/fajr_alarm.dart' show parseHhmm;
+import '../prayer/city_clock.dart';
 import '../prayer/prayer_location.dart';
 import '../prayer/prayer_models.dart' show kObligatoryPrayers;
 import 'adhan_calculator.dart';
@@ -15,17 +16,25 @@ const int kAdhanScheduleDays = 14;
 typedef DayTimesResolver = Map<String, DateTime>? Function(DateTime day);
 
 /// بيحوّل مواقيت «HH:mm» الجاهزة من الخادم لأوقات حقيقية في اليوم ده.
-Map<String, DateTime>? hhmmToDateTimes(Map<String, String> timings, DateTime day) {
+///
+/// الـ«HH:mm» ده ساعة حيطة المدينة المختارة، فبيتبني على ساعة المدينة نفسها
+/// ([timeZone])، مش على ساعة الموبايل.
+Map<String, DateTime>? hhmmToDateTimes(
+  Map<String, String> timings,
+  DateTime day, {
+  String? timeZone,
+}) {
   final Map<String, DateTime> result = <String, DateTime>{};
   for (final ({String key, String name}) prayer in kObligatoryPrayers) {
     final ({int hour, int minute})? parsed = parseHhmm(timings[prayer.key]);
     if (parsed == null) return null;
-    result[prayer.key] = DateTime(
-      day.year,
-      day.month,
-      day.day,
-      parsed.hour,
-      parsed.minute,
+    result[prayer.key] = cityWallClock(
+      timeZone,
+      year: day.year,
+      month: day.month,
+      day: day.day,
+      hour: parsed.hour,
+      minute: parsed.minute,
     );
   }
   return result;
@@ -81,7 +90,7 @@ class AdhanScheduleSource {
         cachedAt.month == day.month &&
         cachedAt.day == day.day;
     if (!sameDay) return null;
-    return hhmmToDateTimes(cached, day);
+    return hhmmToDateTimes(cached, day, timeZone: location.timeZone);
   }
 
   /// كل الأذانات الجاية من [now].
