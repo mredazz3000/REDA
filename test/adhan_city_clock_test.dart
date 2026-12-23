@@ -80,6 +80,63 @@ void main() {
     });
   });
 
+  group('يوم الحساب هو يوم المدينة المختارة', () {
+    // ٢٢ ديسمبر ٢٣:٣٠ UTC = ٢٣ ديسمبر ٠٠:٣٠ في القاهرة، و٢٣:٣٠ في لندن.
+    final DateTime now = DateTime.utc(2026, 12, 22, 23, 30);
+
+    test('اليوم بيتقرأ من ساعة المدينة، مش من ساعة الموبايل', () {
+      expect(cityToday('Africa/Cairo', now), DateTime(2026, 12, 23));
+      expect(cityToday('Europe/London', now), DateTime(2026, 12, 22));
+      expect(cityToday('Asia/Riyadh', now), DateTime(2026, 12, 23));
+    });
+
+    test('قايمة الأذانات بتبدأ من يوم المدينة', () {
+      final List<AdhanSlot> slots = buildAdhanSlots(
+        now: now,
+        days: 1,
+        firstDay: cityToday('Africa/Cairo', now),
+        dayTimes: (DateTime day) => <String, DateTime>{
+          'Fajr': cityWallClock(
+            'Africa/Cairo',
+            year: day.year,
+            month: day.month,
+            day: day.day,
+            hour: 5,
+            minute: 14,
+          ),
+        },
+      );
+      expect(slots, isNotEmpty);
+      // فجر ٢٣ ديسمبر في القاهرة = ٠٣:١٤ UTC يوم ٢٣، مش فجر ٢٢.
+      expect(slots.first.at.toUtc(), DateTime.utc(2026, 12, 23, 3, 14));
+    });
+
+    test('مصدر المواقيت بيمشي على يوم المدينة حتى لو الموبايل لسه في اليوم اللي قبله', () {
+      final AdhanScheduleSource source = AdhanScheduleSource(
+        location: cairoWithZone,
+        cachedTimings: const <String, String>{
+          'Fajr': '05:14',
+          'Dhuhr': '11:54',
+          'Asr': '14:41',
+          'Maghrib': '17:00',
+          'Isha': '18:23',
+        },
+        cachedDay: now,
+      );
+      final List<AdhanSlot> slots = source.slotsFrom(now, days: 1);
+      expect(slots, isNotEmpty);
+      final tz.TZDateTime first = slots.first.at as tz.TZDateTime;
+      expect(first.day, 23);
+      expect(first.location.name, 'Africa/Cairo');
+    });
+
+    test('من غير مدينة مختارة بيفضل على يوم الموبايل', () {
+      final DateTime deviceToday = cityToday(null, now);
+      final DateTime local = now.toLocal();
+      expect(deviceToday, DateTime(local.year, local.month, local.day));
+    });
+  });
+
   group('الحساب على الموبايل بيستخدم توقيت المدينة', () {
     test('مواقيت برلين بتتسجّل على ساعة برلين مهما كان توقيت الموبايل', () {
       final Map<String, DateTime>? times = calculatePrayerTimes(
