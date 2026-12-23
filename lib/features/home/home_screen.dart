@@ -8,6 +8,7 @@ import '../../app/widgets/feature_state.dart';
 import '../../app/widgets/reda_card.dart';
 import '../../app/widgets/reda_page.dart';
 import '../../app/widgets/section_header.dart';
+import '../prayer/city_clock.dart';
 import '../prayer/prayer_controller.dart';
 import '../prayer/prayer_models.dart';
 import '../prayer/prayer_time.dart';
@@ -23,11 +24,15 @@ class HomeScreen extends StatelessWidget {
     required this.prayers,
     required this.settings,
     required this.onOpenTab,
+    this.clock,
   });
 
   final PrayerController prayers;
   final SettingsStore settings;
   final ValueChanged<RedaTab> onOpenTab;
+
+  /// للاختبارات: بديل لـ DateTime.now.
+  final DateTime Function()? clock;
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +44,10 @@ class HomeScreen extends StatelessWidget {
             animation: Listenable.merge(<Listenable>[prayers, settings]),
             builder: (BuildContext context, _) {
               final PrayerTimes? times = prayers.times;
+              // المواقيت المعروضة مواقيت المدينة المختارة، فالصلاة الجاية
+              // والتاريخ بيتحسبوا على ساعة المدينة، مش على ساعة الموبايل.
+              final DateTime cityNow =
+                  inCityClock((clock ?? DateTime.now)(), prayers.location.timeZone);
               return ListView(
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
                 children: <Widget>[
@@ -51,7 +60,7 @@ class HomeScreen extends StatelessWidget {
                     onAccount: () => _showAccountSheet(context),
                   ),
                   const SizedBox(height: 14),
-                  _DateLine(times: times),
+                  _DateLine(times: times, now: cityNow),
                   const SizedBox(height: 4),
                   Text(
                     times?.city ?? prayers.location.displayName,
@@ -70,6 +79,7 @@ class HomeScreen extends StatelessWidget {
                   const SizedBox(height: 18),
                   _HeroCard(
                     times: times,
+                    now: cityNow,
                     loading: prayers.loading,
                     error: prayers.error,
                     onRetry: prayers.refresh,
@@ -77,7 +87,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   const SectionHeader(title: 'مواقيت الصلاة'),
-                  _PrayerTimesRow(times: times),
+                  _PrayerTimesRow(times: times, now: cityNow),
                   const SizedBox(height: 22),
                   if (settings.showGuide) ...<Widget>[
                     const _GuideCard(key: ValueKey<String>('homeGuideCard')),
@@ -214,13 +224,14 @@ class _RoundIcon extends StatelessWidget {
 }
 
 class _DateLine extends StatelessWidget {
-  const _DateLine({required this.times});
+  const _DateLine({required this.times, required this.now});
 
   final PrayerTimes? times;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
-    final String gregorian = formatGregorianShort(DateTime.now());
+    final String gregorian = formatGregorianShort(now);
     return Center(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -274,6 +285,7 @@ class _DateLine extends StatelessWidget {
 class _HeroCard extends StatelessWidget {
   const _HeroCard({
     required this.times,
+    required this.now,
     required this.loading,
     required this.error,
     required this.onRetry,
@@ -281,6 +293,7 @@ class _HeroCard extends StatelessWidget {
   });
 
   final PrayerTimes? times;
+  final DateTime now;
   final bool loading;
   final String? error;
   final Future<void> Function() onRetry;
@@ -288,7 +301,8 @@ class _HeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final NextPrayer? next = times == null ? null : nextPrayer(times!.timings);
+    final NextPrayer? next =
+        times == null ? null : nextPrayer(times!.timings, nowMinutes: _minutesOfDay(now));
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -448,13 +462,15 @@ class _HeroCard extends StatelessWidget {
 }
 
 class _PrayerTimesRow extends StatelessWidget {
-  const _PrayerTimesRow({required this.times});
+  const _PrayerTimesRow({required this.times, required this.now});
 
   final PrayerTimes? times;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
-    final NextPrayer? next = times == null ? null : nextPrayer(times!.timings);
+    final NextPrayer? next =
+        times == null ? null : nextPrayer(times!.timings, nowMinutes: _minutesOfDay(now));
     return SizedBox(
       height: 112,
       child: times == null
@@ -610,3 +626,6 @@ class _QuickLinks extends StatelessWidget {
     );
   }
 }
+
+/// دقايق اليوم على الساعة اللي جاية من city_clock (ساعة المدينة).
+double _minutesOfDay(DateTime now) => now.hour * 60 + now.minute + now.second / 60;
