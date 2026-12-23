@@ -35,6 +35,15 @@ DateTime inCityClock(DateTime instant, String? timeZone) {
   return clock == null ? instant.toLocal() : tz.TZDateTime.from(instant, clock);
 }
 
+/// تاريخ اليوم في المدينة المختارة، من غير ساعة: سنة وشهر ويوم بس.
+///
+/// الحساب بيبدأ من «يوم» المدينة، مش من يوم الموبايل: موبايل في برلين الساعة
+/// ٢٣:٣٠ يوم ٢٢، القاهرة فيها ٠٠:٣٠ يوم ٢٣، فالفجر اللي بيتحسب هو فجر ٢٣.
+DateTime cityToday(String? timeZone, DateTime now) {
+  final DateTime there = inCityClock(now, timeZone);
+  return DateTime(there.year, there.month, there.day);
+}
+
 /// ساعة حيطة المدينة → اللحظة الحقيقية اللي بتقابلها.
 DateTime cityWallClock(
   String? timeZone, {
