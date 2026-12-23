@@ -205,8 +205,12 @@ void main() {
         cachedDay: day,
       );
       expect(sameDay.timesFor(day), isNotNull);
-      expect(hhmmToDateTimes(timings, day)!['Maghrib'],
-          DateTime(2026, 12, 22, 17, 0));
+      // «١٧:٠٠» دي ساعة حيطة القاهرة، يعني ١٥:٠٠ UTC في ديسمبر، مهما كان
+      // توقيت الموبايل اللي الاختبار شغال عليه.
+      expect(
+        hhmmToDateTimes(timings, day, timeZone: 'Africa/Cairo')!['Maghrib']!.toUtc(),
+        DateTime.utc(2026, 12, 22, 15, 0),
+      );
       final AdhanScheduleSource otherDay = AdhanScheduleSource(
         location: cairo,
         cachedTimings: timings,
