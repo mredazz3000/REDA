@@ -1,32 +1,75 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/reda_theme.dart';
 import '../../app/widgets/reda_card.dart';
 import '../../app/widgets/reda_page.dart';
+import 'city_clock.dart';
 import 'prayer_controller.dart';
 import 'prayer_models.dart';
 import 'prayer_time.dart';
 
 /// Full daily prayer times for the location selected in Settings.
-class PrayerTimesScreen extends StatelessWidget {
-  const PrayerTimesScreen({super.key, required this.prayers});
+///
+/// المواقيت اللي بتتعرض هي مواقيت المدينة المختارة، فالصلاة الجاية والعد
+/// التنازلي والتاريخ بيتحسبوا من ساعة المدينة نفسها (city_clock.dart)، مش من
+/// ساعة الموبايل. لو الموبايل في توقيت تاني، الأرقام تفضل مطابقة للمواقيت.
+class PrayerTimesScreen extends StatefulWidget {
+  const PrayerTimesScreen({super.key, required this.prayers, this.clock});
 
   final PrayerController prayers;
+
+  /// للاختبارات: بديل لـ DateTime.now.
+  final DateTime Function()? clock;
+
+  @override
+  State<PrayerTimesScreen> createState() => _PrayerTimesScreenState();
+}
+
+class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
+  Timer? _tick;
+
+  DateTime _now() => (widget.clock ?? DateTime.now)();
+
+  @override
+  void initState() {
+    super.initState();
+    // الشاشة مفتوحة: كل دقيقة بتعيد الحساب عشان العد التنازلي ما يجمّدش.
+    _tick = Timer.periodic(const Duration(minutes: 1), (Timer timer) {
+      if (!mounted) return;
+      setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: prayers,
+      animation: widget.prayers,
       builder: (BuildContext context, _) {
-        final PrayerTimes? times = prayers.times;
-        final NextPrayer? next = times == null ? null : nextPrayer(times.timings);
+        final PrayerTimes? times = widget.prayers.times;
+        final DateTime now = _now();
+        final String? zone = widget.prayers.location.timeZone;
+        final DateTime cityNow = inCityClock(now, zone);
+        final NextPrayer? next = times == null
+            ? null
+            : nextPrayer(
+                times.timings,
+                nowMinutes: cityNow.hour * 60 + cityNow.minute + cityNow.second / 60,
+              );
         return RedaPage(
           title: 'مواقيت الصلاة',
-          subtitle: times?.city ?? prayers.location.displayName,
+          subtitle: times?.city ?? widget.prayers.location.displayName,
           actions: <Widget>[
             IconButton(
               tooltip: 'تحديث',
-              onPressed: () => prayers.refresh(),
+              onPressed: () => widget.prayers.refresh(),
               icon: const Icon(Icons.refresh_rounded, color: RedaColors.gold),
             ),
           ],
@@ -53,7 +96,7 @@ class PrayerTimesScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        formatGregorianArabic(DateTime.now()),
+                        formatGregorianArabic(cityToday(zone, now)),
                         style: const TextStyle(color: RedaColors.muted, fontSize: 12.5),
                       ),
                       const SizedBox(height: 5),
@@ -61,7 +104,7 @@ class PrayerTimesScreen extends StatelessWidget {
                         'طريقة الحساب: ${times.methodName}',
                         style: const TextStyle(color: RedaColors.muted, fontSize: 11.5),
                       ),
-                      if (prayers.fromCache) ...<Widget>[
+                      if (widget.prayers.fromCache) ...<Widget>[
                         const SizedBox(height: 5),
                         const Text(
                           'الأوقات دي مخبأة على الجهاز لنفس المدينة.',
@@ -90,7 +133,7 @@ class PrayerTimesScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-              if (prayers.error != null) ...<Widget>[
+              if (widget.prayers.error != null) ...<Widget>[
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(16),
@@ -103,14 +146,14 @@ class PrayerTimesScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        prayers.error!,
+                        widget.prayers.error!,
                         style: const TextStyle(color: RedaColors.danger, fontSize: 13, height: 1.7),
                       ),
                       const SizedBox(height: 10),
                       Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: TextButton.icon(
-                          onPressed: () => prayers.refresh(),
+                          onPressed: () => widget.prayers.refresh(),
                           style: TextButton.styleFrom(foregroundColor: RedaColors.gold),
                           icon: const Icon(Icons.refresh_rounded, size: 16),
                           label: const Text('جرّب تاني', style: TextStyle(fontSize: 13)),
@@ -120,7 +163,7 @@ class PrayerTimesScreen extends StatelessWidget {
                   ),
                 ),
               ],
-              if (times == null && prayers.error == null) ...<Widget>[
+              if (times == null && widget.prayers.error == null) ...<Widget>[
                 const SizedBox(height: 40),
                 const Center(child: CircularProgressIndicator(color: RedaColors.gold)),
               ],
@@ -188,7 +231,7 @@ class PrayerTimesScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  prayers.fromCache
+                  widget.prayers.fromCache
                       ? 'آخر مواقيت محفوظة لـ ${times.city}'
                       : 'الطريقة: ${times.methodName} · المصدر: Aladhan API',
                   textAlign: TextAlign.center,
@@ -197,9 +240,9 @@ class PrayerTimesScreen extends StatelessWidget {
                     fontSize: 11,
                   ),
                 ),
-                if (prayers.updatedAt != null && !prayers.fromCache)
+                if (widget.prayers.updatedAt != null && !widget.prayers.fromCache)
                   Text(
-                    'آخر تحديث من الشبكة: ${_timeOf(prayers.updatedAt!)}',
+                    'آخر تحديث من الشبكة: ${_timeOf(widget.prayers.updatedAt!)}',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: RedaColors.muted.withValues(alpha: 0.8),
