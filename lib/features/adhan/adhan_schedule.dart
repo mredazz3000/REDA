@@ -47,10 +47,14 @@ List<AdhanSlot> buildAdhanSlots({
   required DateTime now,
   required DayTimesResolver dayTimes,
   int days = kAdhanScheduleDays,
+  DateTime? firstDay,
 }) {
+  // أول يوم في القايمة هو يوم المدينة المختارة. من غير [firstDay] بنستخدم يوم
+  // الموبايل، وده اللي بيتحصل لما مفيش مدينة مختارة أصلًا.
+  final DateTime start = firstDay ?? DateTime(now.year, now.month, now.day);
   final List<AdhanSlot> slots = <AdhanSlot>[];
   for (int i = 0; i < days; i++) {
-    final DateTime day = DateTime(now.year, now.month, now.day + i);
+    final DateTime day = DateTime(start.year, start.month, start.day + i);
     final Map<String, DateTime>? times = dayTimes(day);
     if (times == null) continue;
     for (final ({String key, String name}) prayer in kObligatoryPrayers) {
@@ -86,14 +90,22 @@ class AdhanScheduleSource {
     final Map<String, String>? cached = cachedTimings;
     final DateTime? cachedAt = cachedDay;
     if (cached == null || cachedAt == null) return null;
-    final bool sameDay = cachedAt.year == day.year &&
-        cachedAt.month == day.month &&
-        cachedAt.day == day.day;
+    // «نفس اليوم» هنا معناه نفس اليوم في المدينة المختارة، لأن المواقيت
+    // المحفوظة جاية من الخادم بتوقيت المدينة.
+    final DateTime cachedDayThere = cityToday(location.timeZone, cachedAt);
+    final bool sameDay = cachedDayThere.year == day.year &&
+        cachedDayThere.month == day.month &&
+        cachedDayThere.day == day.day;
     if (!sameDay) return null;
     return hhmmToDateTimes(cached, day, timeZone: location.timeZone);
   }
 
   /// كل الأذانات الجاية من [now].
   List<AdhanSlot> slotsFrom(DateTime now, {int days = kAdhanScheduleDays}) =>
-      buildAdhanSlots(now: now, dayTimes: timesFor, days: days);
+      buildAdhanSlots(
+        now: now,
+        dayTimes: timesFor,
+        days: days,
+        firstDay: cityToday(location.timeZone, now),
+      );
 }
