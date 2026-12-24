@@ -6,12 +6,25 @@
 /// مدينة) بيرجع لسلوك الموبايل القديم.
 library;
 
-import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:flutter/foundation.dart';
+import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 bool _ready = false;
 
+/// أسماء التوقيتات اللي فشل تحويلها.
+///
+/// لازم تفضل فاضية. أي اسم هنا معناه إن المدينة دي رجعت لساعة الموبايل، وده
+/// الغلط الأصلي اللي الملف ده موجود عشان يمنعه — فبنخلي الفشل ظاهر بدل ما
+/// يعدي في هدوء.
+final Set<String> unresolvedCityZones = <String>{};
+
 /// تحميل قاعدة التوقيتات مرة واحدة، عند أول حاجة ليها.
+///
+/// بنحمّل `latest_all` مش `latest`: من timezone 0.10.1 مجموعة `latest` مختصرة
+/// (419 توقيت)، وكتالوج المدن بتاعنا (GeoNames) فيه ٣٥٦ اسم، منهم ١٥ مش موجودين
+/// في المختصرة — زي Europe/Saratov و Asia/Yangon. `getLocation` بيرمي عليهم،
+/// والمدينة كانت بترجع لساعة الموبايل من غير ما حد ياخد باله.
 void ensureTimeZonesLoaded() {
   if (_ready) return;
   tzdata.initializeTimeZones();
@@ -24,7 +37,13 @@ tz.Location? cityClock(String? timeZone) {
   ensureTimeZonesLoaded();
   try {
     return tz.getLocation(timeZone);
-  } catch (_) {
+  } catch (error) {
+    unresolvedCityZones.add(timeZone);
+    assert(() {
+      debugPrint('city_clock: توقيت مش معروف "$timeZone" — رجعنا لساعة الموبايل');
+      debugPrint('$error');
+      return true;
+    }());
     return null;
   }
 }
