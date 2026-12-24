@@ -67,7 +67,7 @@ void main() {
       expect(moment, DateTime(2026, 12, 22, 17, 0));
     });
 
-    test('اسم توقيت مش معروف ما بيكسرش التطبيق', () {
+    test('اسم توقيت مش معروف ما بيكسرش التطبيق، بس بيتسجّل', () {
       final DateTime moment = cityWallClock(
         'Not/AZone',
         year: 2026,
@@ -77,6 +77,8 @@ void main() {
         minute: 14,
       );
       expect(moment, DateTime(2026, 12, 22, 5, 14));
+      // الفشل ما يعديش في هدوء: الاسم بيتسجّل عشان يبان في الاختبارات والتشخيص.
+      expect(unresolvedCityZones, contains('Not/AZone'));
     });
   });
 
