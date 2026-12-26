@@ -39,6 +39,16 @@ jobs:
       - name: Test
         run: flutter test
 
+      # The render test writes the screens to renders/ so a human can look at
+      # them before the build is called done.
+      - name: Upload screen renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: renders
+          path: renders/
+          if-no-files-found: warn
+
       # The release keystore lives only in repository secrets. It is written to the runner's
       # temp directory for the length of the job and never committed.
       - name: Materialise the release keystore
