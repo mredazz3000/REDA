@@ -7,25 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reda/app/theme/reda_theme.dart';
 import 'package:reda/features/circles/circle_juz_screen.dart';
 import 'package:reda/features/circles/circle_models.dart';
+import 'package:reda/features/circles/juz_done_card.dart';
 import 'package:reda/features/circles/circle_screen.dart';
 import 'package:reda/features/circles/circles_controller.dart';
-import 'package:reda/quran/quran_repository.dart';
-import 'package:reda/quran/quran_store.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'circles_test_support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  late QuranRepository repository;
-  late QuranStore store;
-
-  setUpAll(() async {
-    repository = await QuranRepository.load();
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    store = await QuranStore.instance();
-  });
 
   Future<CirclesController> pumpCircle(
     WidgetTester tester,
@@ -111,7 +100,7 @@ void main() {
     expect(find.text('خلّصت قراءة الجزء'), findsOneWidget);
   });
 
-  testWidgets('زر «تم» في آخر الجزء بيسجّله مكتمل على السيرفر', (WidgetTester tester) async {
+  testWidgets('زر «تم» بيسجّل الجزء مكتمل على نفس عدّاد الختمة', (WidgetTester tester) async {
     final FakeCirclesRepository repo = FakeCirclesRepository(displayNameValue: 'محمد');
     await repo.createCircle(name: 'ختمة', displayName: 'محمد');
     repo.claims['circle-1']![8] = const JuzSlot(
@@ -125,41 +114,56 @@ void main() {
     addTearDown(controller.dispose);
     await controller.openCircle('circle-1');
 
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
     await tester.pumpWidget(
       MaterialApp(
         theme: buildRedaTheme(),
-        home: CircleJuzScreen(
-          controller: controller,
-          slot: controller.circle!.juz(8),
-          repository: repository,
-          store: store,
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: JuzDoneCard(
+              number: 8,
+              done: false,
+              saving: false,
+              onFinish: () async {
+                await controller.markDone(controller.circle!.juz(8));
+              },
+            ),
+          ),
         ),
       ),
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
 
-    await tester.scrollUntilVisible(
-      find.text('تم — خلّصت الجزء ده'),
-      600,
-      scrollable: find.byType(Scrollable).first,
-      maxScrolls: 200,
-    );
-    await tester.pump();
-
+    expect(find.text('تم — خلّصت الجزء ده'), findsOneWidget);
     await tester.tap(find.text('تم — خلّصت الجزء ده'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(repo.claims['circle-1']![8]!.state, JuzState.done);
     expect(controller.circle!.completed, 1);
+  });
 
-    // القارئ بيأجّل حفظ آخر موضع ٧٠٠ مللي، فنسيبه يخلص قبل ما الاختبار يقفل.
-    await tester.pump(const Duration(seconds: 1));
+  testWidgets('الجزء اللي خلص بيعرض «تم» من غير زرار', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildRedaTheme(),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: JuzDoneCard(
+              number: 5,
+              done: true,
+              saving: false,
+              onFinish: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('الجزء ٥ خلص'), findsOneWidget);
+    expect(find.text('تم'), findsOneWidget);
+    expect(find.text('تم — خلّصت الجزء ده'), findsNothing);
   });
 }

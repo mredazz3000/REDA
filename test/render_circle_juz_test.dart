@@ -16,6 +16,9 @@ import 'package:reda/features/circles/circle_juz_screen.dart';
 import 'package:reda/features/circles/circle_models.dart';
 import 'package:reda/features/circles/circle_screen.dart';
 import 'package:reda/features/circles/circles_controller.dart';
+import 'package:reda/features/circles/juz_done_card.dart';
+import 'package:reda/quran/quran_models.dart';
+import 'package:reda/quran/quran_reader_screen.dart';
 import 'package:reda/quran/quran_repository.dart';
 import 'package:reda/quran/quran_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -44,6 +47,11 @@ Future<void> _save(WidgetTester tester, GlobalKey key, String name) async {
   });
 }
 
+Widget _app(Widget child) => MaterialApp(
+      theme: buildRedaTheme(),
+      home: Directionality(textDirection: TextDirection.rtl, child: child),
+    );
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -58,7 +66,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  testWidgets('صور شاشة الختمة وشاشة الجزء', (WidgetTester tester) async {
+  testWidgets('صور شاشة الختمة وآخر الجزء', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(kPhoneWidth * 3, kPhoneHeight * 3);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -93,30 +101,77 @@ void main() {
     addTearDown(controller.dispose);
     await controller.openCircle('circle-1');
 
+    // ١) شبكة الأجزاء زي ما بتبان في الختمة.
     final GlobalKey gridKey = GlobalKey();
     await tester.pumpWidget(
       RepaintBoundary(
         key: gridKey,
-        child: MaterialApp(
-          theme: buildRedaTheme(),
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: CircleScreen(controller: controller, circleId: 'circle-1'),
-          ),
-        ),
+        child: _app(CircleScreen(controller: controller, circleId: 'circle-1')),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     await _save(tester, gridKey, 'circle_grid');
 
-    final GlobalKey juzKey = GlobalKey();
+    // ٢) آخر الجزء: قارئ حقيقي بآيتين من الجزء ٣٠، وتحته زر «تم» اللي في آخر
+    // كل جزء. (الجزء الكامل ٢٠ صفحة، واللي بيهم هنا آخر صفحته.)
+    final List<Ayah> tail = repository.ayahsOfJuz(30).take(2).toList();
+    final GlobalKey endKey = GlobalKey();
     await tester.pumpWidget(
       RepaintBoundary(
-        key: juzKey,
-        child: MaterialApp(
-          theme: buildRedaTheme(),
-          home: CircleJuzScreen(
+        key: endKey,
+        child: _app(
+          QuranReaderScreen(
+            repository: repository,
+            store: store,
+            ayahs: tail,
+            title: 'الجزء ٣٠',
+            footer: JuzDoneCard(
+              number: 30,
+              done: false,
+              saving: false,
+              onFinish: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await _save(tester, endKey, 'juz_end');
+
+    // ٣) نفس المكان بعد ما الجزء يتسجّل.
+    final GlobalKey doneKey = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: doneKey,
+        child: _app(
+          QuranReaderScreen(
+            repository: repository,
+            store: store,
+            ayahs: tail,
+            title: 'الجزء ٣٠',
+            footer: JuzDoneCard(
+              number: 30,
+              done: true,
+              saving: false,
+              onFinish: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await _save(tester, doneKey, 'juz_done');
+
+    // ٤) شاشة الجزء وهي بتفتح (قبل ما النص يتحمّل).
+    final GlobalKey openKey = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: openKey,
+        child: _app(
+          CircleJuzScreen(
             controller: controller,
             slot: controller.circle!.juz(3),
             repository: repository,
@@ -127,44 +182,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    await _save(tester, juzKey, 'juz_top');
-
-    await tester.scrollUntilVisible(
-      find.text('تم — خلّصت الجزء ده'),
-      600,
-      scrollable: find.byType(Scrollable).first,
-      maxScrolls: 200,
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await _save(tester, juzKey, 'juz_end');
-
-    // الجزء اللي خلص خلاص: نفس الشاشة بتقول «متسجّل».
-    await tester.pumpWidget(
-      RepaintBoundary(
-        key: juzKey,
-        child: MaterialApp(
-          theme: buildRedaTheme(),
-          home: CircleJuzScreen(
-            controller: controller,
-            slot: controller.circle!.juz(5),
-            repository: repository,
-            store: store,
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.scrollUntilVisible(
-      find.text('الجزء ٥ خلص'),
-      600,
-      scrollable: find.byType(Scrollable).first,
-      maxScrolls: 200,
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    await _save(tester, juzKey, 'juz_done');
+    await _save(tester, openKey, 'juz_open');
 
     // القارئ بيأجّل حفظ آخر موضع ٧٠٠ مللي، فنسيبه يخلص قبل ما الاختبار يقفل.
     await tester.pump(const Duration(seconds: 1));
