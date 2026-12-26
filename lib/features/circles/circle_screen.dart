@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/reda_theme.dart';
 import '../../app/widgets/reda_card.dart';
 import '../../quran/quran_models.dart' show arabicNumber;
+import 'circle_juz_screen.dart';
 import 'circle_models.dart';
 import 'circles_controller.dart';
 
@@ -94,6 +95,7 @@ class _CircleScreenState extends State<CircleScreen> {
                   uid: widget.controller.uid,
                   busyJuz: widget.controller.busyJuz,
                   onTap: _onJuzTap,
+                  onLongPress: _onJuzLongPress,
                 ),
                 const SizedBox(height: 18),
                 _MembersCard(
@@ -129,13 +131,34 @@ class _CircleScreenState extends State<CircleScreen> {
     if (!mine) {
       if (!slot.isAvailable) {
         _snack('الجزء ${arabicNumber(slot.number)} مع ${slot.ownerName ?? 'حد تاني'}.');
-      }
-      if (!slot.isAvailable) {
         return;
       }
       await _claim(slot.number);
       return;
     }
+    // الجزء بتاعي: الدوسة التانية بتفتح الجزء نفسه، وفي آخره زر «تم».
+    await _openJuz(slot);
+  }
+
+  /// بيفتح الجزء للقراءة. اللي بيرجع true معناه إنه اتسجّل كمكتمل من جوّه.
+  Future<void> _openJuz(JuzSlot slot) async {
+    final bool? finished = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (BuildContext context) => CircleJuzScreen(
+          controller: widget.controller,
+          slot: slot,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (finished == true) {
+      _snack('تم إنهاء الجزء ${arabicNumber(slot.number)}. جزاك الله خير.');
+    }
+  }
+
+  /// ضغطة طويلة على جزء بتاعك: تسيبه لحد تاني، أو تسجّله مكتمل من غير قراءة.
+  Future<void> _onJuzLongPress(JuzSlot slot) async {
+    if (!slot.isMine(widget.controller.uid)) return;
     if (slot.state == JuzState.done) {
       _snack('الجزء ${arabicNumber(slot.number)} خلص. جزاك الله خير.');
       return;
@@ -530,12 +553,14 @@ class _JuzGrid extends StatelessWidget {
     required this.uid,
     required this.busyJuz,
     required this.onTap,
+    required this.onLongPress,
   });
 
   final Circle circle;
   final String uid;
   final int? busyJuz;
   final ValueChanged<JuzSlot> onTap;
+  final ValueChanged<JuzSlot> onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -560,6 +585,7 @@ class _JuzGrid extends StatelessWidget {
         final bool busy = busyJuz == slot.number;
         return InkWell(
           onTap: busy ? null : () => onTap(slot),
+          onLongPress: busy ? null : () => onLongPress(slot),
           borderRadius: BorderRadius.circular(14),
           child: Container(
             decoration: BoxDecoration(
