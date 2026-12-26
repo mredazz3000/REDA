@@ -140,7 +140,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(repo.claims['circle-1']![8]!.state, JuzState.done);
-    expect(controller.circle!.completed, 1);
+    // عدّاد الختمة بيتحسب من نفس الحالة دي، مش من عدّاد تاني.
+    expect(repo.snapshotOf('circle-1', fromCache: false).circle.completed, 1);
   });
 
   testWidgets('الجزء اللي خلص بيعرض «تم» من غير زرار', (WidgetTester tester) async {
