@@ -28,6 +28,7 @@ class QuranReaderScreen extends StatefulWidget {
     this.showSurahHeader = false,
     this.audioController,
     this.audioDownloads,
+    this.footer,
   });
 
   final QuranRepository repository;
@@ -44,6 +45,9 @@ class QuranReaderScreen extends StatefulWidget {
 
   /// سجل التنزيلات، بيُستخدم في شريط التشغيل وشاشة التنزيلات.
   final QuranAudioDownloads? audioDownloads;
+
+  /// حاجة تتضاف بعد آخر آية، زي زر «تم» اللي بيقفل الجزء في ختمة.
+  final Widget? footer;
 
   @override
   State<QuranReaderScreen> createState() => _QuranReaderScreenState();
@@ -211,7 +215,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
               children: <Widget>[
                 Expanded(
                   child: ScrollablePositionedList.builder(
-                    itemCount: widget.ayahs.length + _headerOffset,
+                    itemCount: widget.ayahs.length +
+                        _headerOffset +
+                        (widget.footer == null ? 0 : 1),
                     itemScrollController: _scrollController,
                     itemPositionsListener: _positionsListener,
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -220,6 +226,9 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                         return _SurahHeader(
                           surah: widget.repository.meta.surah(widget.ayahs.first.surah),
                         );
+                      }
+                      if (itemIndex == widget.ayahs.length + _headerOffset) {
+                        return widget.footer!;
                       }
                       final Ayah ayah = widget.ayahs[itemIndex - _headerOffset];
                       return _AyahTile(
