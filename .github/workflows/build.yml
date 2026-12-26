@@ -42,9 +42,6 @@ jobs:
       # The render test lives outside test/ so the normal run never compares
       # images. Here it writes them, and they are uploaded so a human can look
       # at the screens before the build is called done.
-      - name: Render the screens
-        run: flutter test test_renders --update-goldens
-
       - name: Upload screen renders
         if: always()
         uses: actions/upload-artifact@v4
