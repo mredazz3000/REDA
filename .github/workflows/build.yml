@@ -39,14 +39,18 @@ jobs:
       - name: Test
         run: flutter test
 
-      # The render test writes the screens to renders/ so a human can look at
-      # them before the build is called done.
+      # The render test lives outside test/ so the normal run never compares
+      # images. Here it writes them, and they are uploaded so a human can look
+      # at the screens before the build is called done.
+      - name: Render the screens
+        run: flutter test test_renders --update-goldens
+
       - name: Upload screen renders
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: renders
-          path: renders/
+          path: test_renders/renders/
           if-no-files-found: warn
 
       # The release keystore lives only in repository secrets. It is written to the runner's
