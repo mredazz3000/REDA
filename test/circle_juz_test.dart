@@ -158,5 +158,8 @@ void main() {
 
     expect(repo.claims['circle-1']![8]!.state, JuzState.done);
     expect(controller.circle!.completed, 1);
+
+    // القارئ بيأجّل حفظ آخر موضع ٧٠٠ مللي، فنسيبه يخلص قبل ما الاختبار يقفل.
+    await tester.pump(const Duration(seconds: 1));
   });
 }

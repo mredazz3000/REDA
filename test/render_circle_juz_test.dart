@@ -165,5 +165,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     await _save(tester, juzKey, 'juz_done');
+
+    // القارئ بيأجّل حفظ آخر موضع ٧٠٠ مللي، فنسيبه يخلص قبل ما الاختبار يقفل.
+    await tester.pump(const Duration(seconds: 1));
   });
 }
