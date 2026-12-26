@@ -48,6 +48,7 @@ void main() {
       'assets/fonts/Tajawal-ExtraBold.ttf',
     ]);
     await _loadFont('AmiriQuran', <String>['assets/fonts/AmiriQuran.ttf']);
+    // ignore: invalid_use_of_visible_for_testing_member
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
